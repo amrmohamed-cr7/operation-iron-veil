@@ -56,19 +56,18 @@ jobs:
           unity install 6000.0.64f1 -m android --accept-eula --non-interactive -y
           df -h /
 
-      - name: Ensure Unity sign-in and license (best effort)
-        continue-on-error: true
+      - name: Ensure Unity sign-in and license
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           unity license status || true
           if unity license status 2>/dev/null | grep -qi "active"; then
-            echo "licence already present from the restored store"
+            echo "licence already active"
           else
-            bash tools/unity_signin.sh 1 || true
-            unity license activate --personal --accept-eula --non-interactive || true
+            bash tools/unity_signin.sh 2
+            unity license activate --personal --accept-eula --non-interactive
           fi
-          unity license status || true
+          unity license status
 
       - name: Export Unity credential store (temporary, private artifact)
         if: always()
