@@ -1,23 +1,28 @@
 #!/usr/bin/env bash
 # Signs the runner into the Unity account that owns the Personal licence.
 # The CLI prints a one-time app-linking URL; a human opens it in a browser.
-# Each attempt gets a fresh channel so a late click cannot land on a dead one.
+#
+# The wait loop deliberately does NOT poll "unity auth status" in a tight loop: each
+# invocation opens the CLI credential store, which can race the login process that is
+# trying to write the new session. Instead we wait for the login process to exit and
+# then read the state once.
 set -uo pipefail
 
-ATTEMPTS="${1:-4}"
+ATTEMPTS="${1:-3}"
 
 echo "== current auth state"
-unity auth status --format json 2>&1 | head -5 || true
+unity auth status --format json 2>&1 | head -8 || true
 
 for attempt in $(seq 1 "$ATTEMPTS"); do
   echo "== sign-in attempt $attempt"
   rm -f /tmp/login.log
 
-  ( timeout 300 unity auth login --insecure-storage > /tmp/login.log 2>&1 ) &
+  ( timeout 420 unity auth login --insecure-storage > /tmp/login.log 2>&1 ) &
   login_pid=$!
 
   posted=0
-  for _ in $(seq 1 130); do
+  waited=0
+  while kill -0 "$login_pid" 2>/dev/null; do
     if [ "$posted" -eq 0 ]; then
       url=$(grep -o 'https://services.api.unity.com/app-linking[^ ]*' /tmp/login.log | head -1)
       if [ -n "$url" ]; then
@@ -26,30 +31,27 @@ for attempt in $(seq 1 "$ATTEMPTS"); do
         posted=1
       fi
     fi
-
-    if unity auth status --format json 2>/dev/null | grep -q '"loggedIn": *true'; then
-      echo "SIGNED IN on attempt $attempt"
-      wait "$login_pid" 2>/dev/null || true
-      exit 0
-    fi
-
-    if [ "$posted" -eq 1 ] && ! kill -0 "$login_pid" 2>/dev/null; then
-      if unity auth status --format json 2>/dev/null | grep -q '"loggedIn": *true'; then
-        echo "SIGNED IN on attempt $attempt"
-        exit 0
-      fi
-      echo "login process exited without a session"
-      echo "--- login.log"; cat /tmp/login.log || true
+    sleep 3
+    waited=$((waited + 3))
+    if [ "$waited" -ge 420 ]; then
+      echo "wait window elapsed"
       break
     fi
-
-    sleep 2
   done
 
-  echo "--- login.log at end of attempt $attempt"
-  cat /tmp/login.log || true
-  kill "$login_pid" 2>/dev/null || true
   wait "$login_pid" 2>/dev/null || true
+
+  echo "--- login.log"
+  cat /tmp/login.log || true
+  echo "--- auth state after attempt $attempt"
+  unity auth status --format json 2>&1 | head -8 || true
+
+  if unity auth status 2>/dev/null | grep -qi "signed in as"; then
+    echo "SIGNED IN on attempt $attempt"
+    exit 0
+  fi
+
+  echo "attempt $attempt did not produce a session"
   sleep 2
 done
 
