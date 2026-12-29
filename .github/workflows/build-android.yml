@@ -35,6 +35,19 @@ jobs:
           path: ~/.config/unityhub/downloads
           key: unity-downloads-6000.0.64f1
 
+      - name: Restore Unity credential store
+        env:
+          UNITY_STORE_B64: ${{ secrets.UNITY_STORE_B64 }}
+        run: |
+          if [ -n "$UNITY_STORE_B64" ]; then
+            echo "$UNITY_STORE_B64" | base64 -d | tar xzf - -C "$HOME" || true
+            echo "restored credential store"
+          else
+            echo "no stored credential; the editor will need a fresh licence"
+          fi
+          unity license status || true
+          unity auth status --format json || true
+
       - name: Fetch CC0 art (pinned manifest)
         run: bash tools/fetch_assets.sh
 
@@ -43,11 +56,16 @@ jobs:
           unity install 6000.0.64f1 -m android --accept-eula --non-interactive -y
           df -h /
 
-      - name: Ensure Unity sign-in and license
+      - name: Ensure Unity sign-in and license (best effort)
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          bash tools/unity_signin.sh 4
+          if unity auth status --format json 2>/dev/null | grep -q '"loggedIn": true'; then
+            echo "already signed in from the restored store"
+          else
+            bash tools/unity_signin.sh 2 || true
+          fi
           unity license activate --personal --accept-eula --non-interactive || true
           unity license status || true
 
