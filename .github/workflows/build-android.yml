@@ -56,6 +56,15 @@ jobs:
           unity install 6000.0.64f1 -m android --accept-eula --non-interactive -y
           df -h /
 
+      - name: Diagnose Unity network and CLI
+        run: |
+          unity --version || true
+          echo "--- app-linking channel endpoint reachability"
+          curl -s -o /dev/null -w "channel_endpoint_http=%{http_code} time=%{time_total}\n" \
+            --max-time 20 "https://services.api.unity.com/app-linking/v1/login/channel/probe" || echo "channel endpoint unreachable"
+          curl -s -o /dev/null -w "unity_api_http=%{http_code}\n" --max-time 20 "https://api.unity.com/v1/oauth2/authorize" || echo "oauth endpoint unreachable"
+          curl -s -o /dev/null -w "licensing_http=%{http_code}\n" --max-time 20 "https://license.unity3d.com/" || echo "licensing endpoint unreachable"
+
       - name: Ensure Unity sign-in and license
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
