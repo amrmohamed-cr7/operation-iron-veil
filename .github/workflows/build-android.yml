@@ -72,6 +72,24 @@ jobs:
           unity license activate --personal --accept-eula --non-interactive || true
           unity license status || true
 
+      - name: Export Unity credential store (temporary, private artifact)
+        if: always()
+        run: |
+          unity auth status --format json || true
+          unity license status --format json || true
+          tar czf /tmp/unity-store.tgz -C "$HOME" \
+            .config/unity3d .local/share/unity3d .config/unityhub .local/share/unityhub \
+            .local/share/unity .config/unity .cache/unity3d 2>/dev/null || true
+          ls -l /tmp/unity-store.tgz || true
+
+      - name: Upload credential store
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-store
+          path: /tmp/unity-store.tgz
+          if-no-files-found: ignore
+
       - name: Configure project (input handler, URP, player settings)
         run: |
           set -o pipefail
