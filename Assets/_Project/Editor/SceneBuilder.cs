@@ -275,6 +275,11 @@ namespace IronVeil.EditorTools
                 break;
             }
 
+            if (fallback == null)
+            {
+                fallback = MaterialLibrary.AmbientCg("Metal032", "M_PropFallback", 0.4f, 0.6f, Vector2.one);
+            }
+
             foreach (Renderer renderer in instance.GetComponentsInChildren<Renderer>(true))
             {
                 Material[] assigned = new Material[renderer.sharedMaterials.Length];

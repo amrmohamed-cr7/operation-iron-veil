@@ -21,6 +21,14 @@ namespace IronVeil.EditorTools
             {
                 Directory.CreateDirectory("build");
 
+                if (!InputHandlingIsInputSystemOnly())
+                {
+                    Debug.LogError("[Build] FAIL Active Input Handling is not set to the Input System package. " +
+                                   "Run ProjectSetup.Configure in its own editor process first.");
+                    EditorApplication.Exit(4);
+                    return;
+                }
+
                 Debug.Log("[Build] Stage 1/3: generating scene and prefab.");
                 SceneBuilder.BuildAll();
 
@@ -68,6 +76,25 @@ namespace IronVeil.EditorTools
                 Debug.LogError("[Build] EXCEPTION " + exception);
                 EditorApplication.Exit(1);
             }
+        }
+
+        private static bool InputHandlingIsInputSystemOnly()
+        {
+            UnityEngine.Object[] assets = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
+            if (assets == null || assets.Length == 0)
+            {
+                return false;
+            }
+
+            SerializedObject settings = new SerializedObject(assets[0]);
+            SerializedProperty handler = settings.FindProperty("activeInputHandler");
+            if (handler == null)
+            {
+                return false;
+            }
+
+            Debug.Log("[Build] activeInputHandler=" + handler.intValue);
+            return handler.intValue == 1;
         }
     }
 }
