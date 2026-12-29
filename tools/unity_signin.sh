@@ -39,12 +39,15 @@ for attempt in $(seq 1 "$ATTEMPTS"); do
         exit 0
       fi
       echo "login process exited without a session"
+      echo "--- login.log"; cat /tmp/login.log || true
       break
     fi
 
     sleep 2
   done
 
+  echo "--- login.log at end of attempt $attempt"
+  cat /tmp/login.log || true
   kill "$login_pid" 2>/dev/null || true
   wait "$login_pid" 2>/dev/null || true
   sleep 2
