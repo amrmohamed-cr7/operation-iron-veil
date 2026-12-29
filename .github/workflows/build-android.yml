@@ -45,8 +45,8 @@ jobs:
           else
             echo "no stored credential; the editor will need a fresh licence"
           fi
-          unity license status || true
-          unity auth status --format json || true
+          timeout 60 unity license status || echo "license status timed out or failed"
+          timeout 60 unity auth status --format json || echo "auth status timed out or failed"
 
       - name: Fetch CC0 art (pinned manifest)
         run: bash tools/fetch_assets.sh
@@ -69,14 +69,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          unity license status || true
-          if unity license status 2>/dev/null | grep -qi "active"; then
-            echo "licence already active"
+          LICENSE_STATE=$(timeout 90 unity license status 2>&1 || true)
+          echo "$LICENSE_STATE"
+          if echo "$LICENSE_STATE" | grep -qi "active"; then
+            echo "licence already active from the restored store"
           else
             bash tools/unity_signin.sh 2
-            unity license activate --personal --accept-eula --non-interactive
+            timeout 240 unity license activate --personal --accept-eula --non-interactive
           fi
-          unity license status
+          timeout 90 unity license status || true
 
       - name: Export Unity credential store (temporary, private artifact)
         if: always()
