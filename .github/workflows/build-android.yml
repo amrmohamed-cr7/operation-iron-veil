@@ -61,12 +61,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if unity auth status --format json 2>/dev/null | grep -q '"loggedIn": true'; then
-            echo "already signed in from the restored store"
+          unity license status || true
+          if unity license status 2>/dev/null | grep -qi "active"; then
+            echo "licence already present from the restored store"
           else
-            bash tools/unity_signin.sh 2 || true
+            bash tools/unity_signin.sh 1 || true
+            unity license activate --personal --accept-eula --non-interactive || true
           fi
-          unity license activate --personal --accept-eula --non-interactive || true
           unity license status || true
 
       - name: Export Unity credential store (temporary, private artifact)
