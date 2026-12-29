@@ -47,28 +47,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if unity auth status --format json 2>/dev/null | grep -q '"loggedIn": *true'; then
-            echo "ALREADY SIGNED IN"
-          else
-            rm -f /tmp/login.log
-            (unity auth login --insecure-storage > /tmp/login.log 2>&1 &)
-            URL=""
-            for i in $(seq 1 30); do
-              URL=$(grep -o 'https://services.api.unity.com/app-linking[^ ]*' /tmp/login.log | head -1 || true)
-              if [ -n "$URL" ]; then break; fi
-              sleep 2
-            done
-            echo "sign-in url: $URL"
-            gh issue comment 1 --repo "$GITHUB_REPOSITORY" --body "$URL" || echo "comment failed"
-            for i in $(seq 1 72); do
-              if unity auth status --format json 2>/dev/null | grep -q '"loggedIn": *true'; then
-                echo "SIGNED IN after $((i*5))s"
-                break
-              fi
-              sleep 5
-            done
-          fi
-          unity auth status || true
+          bash tools/unity_signin.sh 4
           unity license activate --personal --accept-eula --non-interactive || true
           unity license status || true
 
