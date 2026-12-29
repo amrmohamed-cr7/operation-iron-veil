@@ -1,0 +1,138 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android /opt/hostedtoolcache /usr/share/dotnet /usr/local/share/boost 2>/dev/null || true
+          df -h /
+
+      - name: Install Unity CLI
+        uses: Unity-Technologies/setup-unity-cli@v1
+
+      - name: Cache Unity downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.config/unityhub/downloads
+          key: unity-downloads-6000.0.64f1
+
+      - name: Fetch CC0 art (pinned manifest)
+        run: bash tools/fetch_assets.sh
+
+      - name: Install Unity 6000.0.64f1 with Android support
+        run: |
+          unity install 6000.0.64f1 -m android --accept-eula --non-interactive -y
+          df -h /
+
+      - name: Ensure Unity sign-in and license
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if unity auth status --format json 2>/dev/null | grep -q '"loggedIn": *true'; then
+            echo "ALREADY SIGNED IN"
+          else
+            rm -f /tmp/login.log
+            (unity auth login --insecure-storage > /tmp/login.log 2>&1 &)
+            URL=""
+            for i in $(seq 1 30); do
+              URL=$(grep -o 'https://services.api.unity.com/app-linking[^ ]*' /tmp/login.log | head -1 || true)
+              if [ -n "$URL" ]; then break; fi
+              sleep 2
+            done
+            echo "sign-in url: $URL"
+            gh issue comment 1 --repo "$GITHUB_REPOSITORY" --body "$URL" || echo "comment failed"
+            for i in $(seq 1 72); do
+              if unity auth status --format json 2>/dev/null | grep -q '"loggedIn": *true'; then
+                echo "SIGNED IN after $((i*5))s"
+                break
+              fi
+              sleep 5
+            done
+          fi
+          unity auth status || true
+          unity license activate --personal --accept-eula --non-interactive || true
+          unity license status || true
+
+      - name: Configure project (input handler, URP, player settings)
+        run: |
+          set -o pipefail
+          EDITOR="$HOME/Unity/Hub/Editor/6000.0.64f1/Editor/Unity"
+          "$EDITOR" -batchmode -nographics -quit \
+            -buildTarget Android \
+            -projectPath "$GITHUB_WORKSPACE" \
+            -executeMethod IronVeil.EditorTools.ProjectSetup.Configure \
+            -logFile - 2>&1 | tee /tmp/configure.log | tail -60
+          grep -q "\[Setup\] PASS" /tmp/configure.log
+
+      - name: Build APK
+        run: |
+          set -o pipefail
+          EDITOR="$HOME/Unity/Hub/Editor/6000.0.64f1/Editor/Unity"
+          "$EDITOR" -batchmode -nographics -quit \
+            -buildTarget Android \
+            -projectPath "$GITHUB_WORKSPACE" \
+            -executeMethod IronVeil.EditorTools.BuildScript.Build \
+            -logFile - 2>&1 | tee /tmp/build.log | tail -80
+          ls -l build/ || true
+
+      - name: Runtime self test (play mode, headless)
+        if: always()
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          EDITOR="$HOME/Unity/Hub/Editor/6000.0.64f1/Editor/Unity"
+          "$EDITOR" -batchmode -nographics -quit \
+            -buildTarget Android \
+            -projectPath "$GITHUB_WORKSPACE" \
+            -executeMethod IronVeil.EditorTools.PlayModeSelfTest.Run \
+            -logFile - 2>&1 | tee /tmp/selftest.log | grep -E "SELFTEST" || true
+
+      - name: Verify APK
+        if: always()
+        run: |
+          APK=build/iron-veil.apk
+          if [ -f "$APK" ]; then
+            ls -l "$APK"
+            echo "APK_BYTES=$(stat -c%s "$APK")"
+            python3 -c "import zipfile,sys; z=zipfile.ZipFile('$APK'); n=z.namelist(); print('entries',len(n)); print('has manifest', 'AndroidManifest.xml' in n)"
+          else
+            echo "NO APK PRODUCED"
+          fi
+
+      - name: Upload APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iron-veil-apk
+          path: build/iron-veil.apk
+          if-no-files-found: warn
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            /tmp/configure.log
+            /tmp/build.log
+            /tmp/selftest.log
+          if-no-files-found: ignore

@@ -1,0 +1,73 @@
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+namespace IronVeil.EditorTools
+{
+    /// <summary>
+    /// CI build entry point: regenerate the scene and prefab, verify the wiring, then build the
+    /// Android APK. Every stage logs a single PASS/FAIL line and a failure exits non-zero so the
+    /// workflow cannot report a green build for a broken project.
+    /// </summary>
+    public static class BuildScript
+    {
+        public const string ApkOutputPath = "build/iron-veil.apk";
+
+        public static void Build()
+        {
+            try
+            {
+                Directory.CreateDirectory("build");
+
+                Debug.Log("[Build] Stage 1/3: generating scene and prefab.");
+                SceneBuilder.BuildAll();
+
+                Debug.Log("[Build] Stage 2/3: verifying scene wiring.");
+                if (!SceneIntegrityCheck.Verify())
+                {
+                    Debug.LogError("[Build] FAIL integrity check. Build aborted.");
+                    EditorApplication.Exit(2);
+                    return;
+                }
+
+                Debug.Log("[Build] Stage 3/3: building Android APK.");
+                EditorUserBuildSettings.buildAppBundle = false;
+                EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
+                PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android,
+                    ScriptingImplementation.Mono2x);
+
+                BuildPlayerOptions options = new BuildPlayerOptions
+                {
+                    scenes = new[] { SceneBuilder.ScenePath },
+                    locationPathName = ApkOutputPath,
+                    target = BuildTarget.Android,
+                    options = BuildOptions.None
+                };
+
+                BuildReport report = BuildPipeline.BuildPlayer(options);
+                BuildSummary summary = report.summary;
+
+                if (summary.result != BuildResult.Succeeded)
+                {
+                    Debug.LogError("[Build] FAIL result=" + summary.result + " errors=" + summary.totalErrors +
+                                   " warnings=" + summary.totalWarnings);
+                    EditorApplication.Exit(3);
+                    return;
+                }
+
+                FileInfo apk = new FileInfo(ApkOutputPath);
+                Debug.Log("[Build] PASS apk=" + ApkOutputPath + " bytes=" + (apk.Exists ? apk.Length : 0) +
+                          " time=" + summary.totalTime + " errors=" + summary.totalErrors +
+                          " warnings=" + summary.totalWarnings);
+                EditorApplication.Exit(0);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("[Build] EXCEPTION " + exception);
+                EditorApplication.Exit(1);
+            }
+        }
+    }
+}

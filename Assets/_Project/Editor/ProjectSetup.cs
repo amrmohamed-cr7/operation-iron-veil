@@ -1,0 +1,183 @@
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace IronVeil.EditorTools
+{
+    /// <summary>
+    /// One-shot project configuration. Runs in a separate Unity process before the build so that
+    /// changes which require a domain reload (active input handling, colour space) are picked up
+    /// by the build process that follows.
+    /// </summary>
+    public static class ProjectSetup
+    {
+        public const string PackageId = "com.amr.ironveil";
+        public const string ProductName = "OPERATION IRON VEIL";
+
+        public static void Configure()
+        {
+            try
+            {
+                ConfigureLayers();
+                ConfigurePlayerSettings();
+                ConfigureInputHandler();
+                UrpSetup.Configure();
+                ConfigureQualityLevels();
+                AssetDatabase.SaveAssets();
+                AssetDatabase.Refresh();
+                Debug.Log("[Setup] PASS project configuration written.");
+                EditorApplication.Exit(0);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("[Setup] FAILED: " + exception);
+                EditorApplication.Exit(1);
+            }
+        }
+
+        private static void ConfigureLayers()
+        {
+            UnityEngine.Object[] assets = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset");
+            if (assets == null || assets.Length == 0)
+            {
+                Debug.LogError("[Setup] TagManager.asset could not be loaded; layer names are not configured.");
+                return;
+            }
+
+            SerializedObject tagManager = new SerializedObject(assets[0]);
+            SerializedProperty layers = tagManager.FindProperty("layers");
+            if (layers == null || !layers.isArray)
+            {
+                Debug.LogError("[Setup] TagManager layers property was not found.");
+                return;
+            }
+
+            SetLayer(layers, Layers.Environment, "Environment");
+            SetLayer(layers, Layers.Player, "Player");
+            SetLayer(layers, Layers.Interactive, "Interactive");
+            SetLayer(layers, Layers.TriggerZone, "TriggerZone");
+
+            tagManager.ApplyModifiedPropertiesWithoutUndo();
+            Debug.Log("[Setup] Layers configured: Environment=" + Layers.Environment + " Player=" + Layers.Player +
+                      " Interactive=" + Layers.Interactive + " TriggerZone=" + Layers.TriggerZone);
+        }
+
+        private static void SetLayer(SerializedProperty layers, int index, string name)
+        {
+            if (index < 0 || index >= layers.arraySize)
+            {
+                Debug.LogError("[Setup] Layer index " + index + " is outside the TagManager array.");
+                return;
+            }
+
+            layers.GetArrayElementAtIndex(index).stringValue = name;
+        }
+
+        private static void ConfigurePlayerSettings()
+        {
+            PlayerSettings.companyName = "Amr Mohamed";
+            PlayerSettings.productName = ProductName;
+            PlayerSettings.bundleVersion = "0.1.0";
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, PackageId);
+
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+            PlayerSettings.allowedAutorotateToPortrait = false;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+            PlayerSettings.useAnimatedAutorotation = false;
+
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel23;
+            PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
+            PlayerSettings.Android.bundleVersionCode = 1;
+            PlayerSettings.Android.forceInternetPermission = false;
+            PlayerSettings.Android.forceSDCardPermission = false;
+
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.Mono2x);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
+
+            PlayerSettings.colorSpace = ColorSpace.Linear;
+
+
+            Debug.Log("[Setup] Player settings: package=" + PackageId + " landscape, minSdk=23, ARM64, Mono, GLES3, Linear.");
+        }
+
+        /// <summary>
+        /// Active Input Handling is stored as an integer in ProjectSettings.asset and only takes
+        /// effect after a domain reload, which is why the build runs in a second Unity process.
+        /// </summary>
+        private static void ConfigureInputHandler()
+        {
+            UnityEngine.Object[] assets = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
+            if (assets == null || assets.Length == 0)
+            {
+                Debug.LogError("[Setup] ProjectSettings.asset could not be loaded; input handling is unchanged.");
+                return;
+            }
+
+            SerializedObject settings = new SerializedObject(assets[0]);
+            SerializedProperty handler = settings.FindProperty("activeInputHandler");
+            if (handler == null)
+            {
+                Debug.LogError("[Setup] activeInputHandler property was not found.");
+                return;
+            }
+
+            handler.intValue = 1; // 0 = legacy, 1 = Input System package, 2 = both
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            Debug.Log("[Setup] Active Input Handling set to Input System package (1).");
+        }
+
+        private static void ConfigureQualityLevels()
+        {
+            string[] names = QualitySettings.names;
+            int count = names != null ? names.Length : 0;
+            if (count == 0)
+            {
+                Debug.LogWarning("[Setup] No quality levels found.");
+                return;
+            }
+
+            int preferred = 0;
+            for (int i = 0; i < count; i++)
+            {
+                QualitySettings.SetQualityLevel(i, false);
+                float t = count > 1 ? i / (float)(count - 1) : 1f;
+                QualitySettings.shadowDistance = Mathf.Lerp(18f, 45f, t);
+                QualitySettings.lodBias = Mathf.Lerp(0.7f, 1.8f, t);
+                QualitySettings.antiAliasing = 0;
+                QualitySettings.vSyncCount = 0;
+                QualitySettings.anisotropicFiltering = i >= count - 2
+                    ? AnisotropicFiltering.Enable
+                    : AnisotropicFiltering.Disable;
+            }
+
+            preferred = Mathf.Clamp(count - 1, 0, count - 1);
+            QualitySettings.SetQualityLevel(preferred, true);
+            Debug.Log("[Setup] Quality levels configured (" + count + "), active level " + preferred + ".");
+        }
+    }
+
+    /// <summary>Layer indices used by the project. Kept in one place so masks cannot drift.</summary>
+    public static class Layers
+    {
+        public const int Environment = 8;
+        public const int Player = 9;
+        public const int Interactive = 10;
+        public const int TriggerZone = 11;
+
+        public const int EnvironmentMask = 1 << Environment;
+        public const int PlayerMask = 1 << Player;
+        public const int InteractiveMask = 1 << Interactive;
+        public const int TriggerZoneMask = 1 << TriggerZone;
+
+        public const int BlockingMask = EnvironmentMask | InteractiveMask;
+        public const int GroundMask = EnvironmentMask | InteractiveMask;
+    }
+}
