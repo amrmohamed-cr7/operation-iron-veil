@@ -35,7 +35,19 @@ namespace IronVeil.EditorTools
                 ConfigureLayers();
                 ConfigurePlayerSettings();
                 ConfigureInputHandler();
-                UrpSetup.Configure();
+                // Branch hyp-b: a working collision scene matters more than URP for milestone 1.
+                // If URP setup cannot complete, the project continues on the built-in pipeline.
+                try
+                {
+                    UrpSetup.Configure();
+                }
+                catch (Exception urpException)
+                {
+                    MaterialLibrary.ForceBuiltIn = true;
+                    GraphicsSettings.defaultRenderPipeline = null;
+                    QualitySettings.renderPipeline = null;
+                    Debug.LogWarning("[Setup] URP unavailable, continuing on the built-in pipeline: " + urpException.Message);
+                }
                 ConfigureQualityLevels();
                 AssetDatabase.SaveAssets();
                 AssetDatabase.Refresh();

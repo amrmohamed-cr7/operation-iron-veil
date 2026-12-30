@@ -110,6 +110,9 @@ namespace IronVeil.EditorTools
 
         private const string LitShaderName = "Universal Render Pipeline/Lit";
 
+        /// <summary>Set when the project runs on the built-in pipeline, so materials use Standard.</summary>
+        public static bool ForceBuiltIn;
+
         public static Material AmbientCg(string textureSetId, string materialName, float smoothness, float metallic, Vector2 tiling)
         {
             Directory.CreateDirectory(MaterialRoot);
@@ -206,10 +209,10 @@ namespace IronVeil.EditorTools
         private static Material CreateLit(string name, Texture2D baseMap, Texture2D normalMap, float smoothness,
             float metallic, Vector2 tiling)
         {
-            Shader shader = Shader.Find(LitShaderName);
+            Shader shader = ForceBuiltIn ? Shader.Find("Standard") : Shader.Find(LitShaderName);
             if (shader == null)
             {
-                Debug.LogError("[Art] URP/Lit shader was not found. Falling back to the built-in Standard shader.");
+                Debug.LogWarning("[Art] " + LitShaderName + " was not found. Falling back to the built-in Standard shader.");
                 shader = Shader.Find("Standard");
             }
 
