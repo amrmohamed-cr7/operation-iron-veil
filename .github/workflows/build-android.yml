@@ -3,7 +3,7 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, 'hyp-*' ]
     paths-ignore:
       - 'docs/**'
       - '**.md'
@@ -81,6 +81,25 @@ jobs:
           mkdir -p Assets/_Project/Settings/URP
           find /tmp/tpl -path '*/Settings/*' \( -name '*.asset' -o -name '*.asset.meta' \) -exec cp -v {} Assets/_Project/Settings/URP/ \;
           ls -la Assets/_Project/Settings/URP/ || true
+
+      # Branch hyp-c: the editor resolves packages and imports the project on its first open.
+      # A warm pass before Configure means the setup code never runs during that first import,
+      # which is what produced "AssetDatabase cannot load now".
+      - name: Warm up editor (resolve packages and import)
+        run: |
+          EDITOR="$HOME/Unity/Hub/Editor/6000.0.64f1/Editor/Unity"
+          DISPLAY_WRAP=""
+          if command -v xvfb-run >/dev/null 2>&1; then
+            DISPLAY_WRAP="xvfb-run -a"
+          fi
+          set +e
+          timeout 1200 $DISPLAY_WRAP "$EDITOR" -batchmode -quit \
+            -buildTarget Android \
+            -projectPath "$GITHUB_WORKSPACE" \
+            -logFile - 2>&1 | tail -30
+          echo "warm-up exit: $?"
+          set -e
+          ls -d Library/PackageCache/com.unity.render-pipelines.universal* 2>/dev/null || true
 
       - name: Configure project (input handler, URP, player settings)
         run: |
