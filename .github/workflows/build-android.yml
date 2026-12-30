@@ -101,6 +101,11 @@ jobs:
 
       - name: Configure project (input handler, URP, player settings)
         run: |
+          # Start from a clean artifact database: an editor that exits during the first import
+          # leaves Library unusable, and every later import then fails with "Build asset version
+          # error" (no textures, no generated assets).
+          rm -rf Library Temp
+          df -h / | tail -1
           EDITOR="$HOME/Unity/Hub/Editor/6000.0.64f1/Editor/Unity"
           # URP asset creation loads shaders and materials, which fails without a graphics device.
           # A virtual display gives the editor one; -nographics is dropped for that reason.
@@ -173,6 +178,7 @@ jobs:
 
       - name: Build APK
         run: |
+          rm -rf Library Temp
           EDITOR="$HOME/Unity/Hub/Editor/6000.0.64f1/Editor/Unity"
           DISPLAY_WRAP=""
           if command -v xvfb-run >/dev/null 2>&1; then

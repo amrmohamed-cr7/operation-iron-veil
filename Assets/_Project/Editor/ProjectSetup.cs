@@ -17,12 +17,36 @@ namespace IronVeil.EditorTools
         public const string PackageId = "com.amr.ironveil";
         public const string ProductName = "OPERATION IRON VEIL";
 
+        private static bool _waiting;
+        private static DateTime _waitStartedUtc;
+
         public static void Configure()
         {
-            // -executeMethod runs while Unity is still importing the project, and creating URP
-            // assets then fails with "AssetDatabase cannot load now". Deferring to the first
-            // editor update runs the same code once the import has finished.
-            EditorApplication.delayCall += RunConfigure;
+            // -executeMethod runs while Unity is still importing the project. Exiting the editor
+            // during that import leaves the artifact database unusable for every later process
+            // ("Import Error Code 4: Build asset version error"), so wait for it to finish.
+            _waitStartedUtc = DateTime.UtcNow;
+            _waiting = true;
+            EditorApplication.update += WaitForIdle;
+        }
+
+        private static void WaitForIdle()
+        {
+            bool busy = EditorApplication.isCompiling || EditorApplication.isUpdating;
+            bool timedOut = (DateTime.UtcNow - _waitStartedUtc).TotalMinutes > 25.0;
+            if (busy && !timedOut)
+            {
+                return;
+            }
+
+            EditorApplication.update -= WaitForIdle;
+            if (!_waiting)
+            {
+                return;
+            }
+
+            _waiting = false;
+            RunConfigure();
         }
 
         private static void RunConfigure()
