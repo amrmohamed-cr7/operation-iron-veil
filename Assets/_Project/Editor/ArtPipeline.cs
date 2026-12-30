@@ -228,6 +228,14 @@ namespace IronVeil.EditorTools
                 material.SetTextureScale("_BaseMap", tiling);
                 material.SetColor("_BaseColor", Color.white);
             }
+            else
+            {
+                // No texture (art skipped or still importing): a mid grey reads as a surface under
+                // the scene lights instead of a blown-out white.
+                Color grey = new Color(0.42f, 0.43f, 0.45f, 1f);
+                material.SetColor("_Color", grey);
+                material.SetColor("_BaseColor", grey);
+            }
 
             if (normalMap != null)
             {
@@ -246,6 +254,11 @@ namespace IronVeil.EditorTools
 
         private static Texture2D LoadTexture(string path)
         {
+            if (EditorReadiness.SkipArtProbe)
+            {
+                return null;
+            }
+
             // Never call AssetDatabase.ImportAsset from here: this code runs while the editor is
             // importing the project, and re-importing from inside that queue is what produced
             // "An infinite import loop has been detected" and left every texture unimported.

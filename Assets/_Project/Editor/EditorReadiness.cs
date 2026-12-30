@@ -16,8 +16,21 @@ namespace IronVeil.EditorTools
         public const string ProbeAssetPath =
             "Assets/_Project/Art/Textures/Ground054/Ground054_2K-JPG_Color.jpg";
 
+        /// <summary>Set when CI builds without the downloaded art (see ArtPipeline.SkipArt).</summary>
+        public static bool SkipArtProbe
+        {
+            get { return System.Environment.GetEnvironmentVariable("IRONVEIL_SKIP_ART") == "1"; }
+        }
+
         public static void WhenAssetReady(Action action, string probePath, double timeoutMinutes, string label)
         {
+            if (SkipArtProbe)
+            {
+                Debug.Log("[" + label + "] IRONVEIL_SKIP_ART=1: not waiting for art assets");
+                action();
+                return;
+            }
+
             DateTime started = DateTime.UtcNow;
             bool done = false;
             bool reported = false;

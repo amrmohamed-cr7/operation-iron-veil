@@ -16,6 +16,11 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     timeout-minutes: 180
+    env:
+      # The downloaded CC0 art stays in the repo and keeps being fetched, but the milestone 1
+      # APK must not wait on its import: the editor's asset import in this runner never finishes,
+      # so the build would otherwise sit on a probe that cannot succeed. Set to 0 to re-enable.
+      IRONVEIL_SKIP_ART: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
