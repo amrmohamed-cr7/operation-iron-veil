@@ -57,8 +57,12 @@ namespace IronVeil.EditorTools
                 Debug.Log("[Build] Stage 3/3: building Android APK.");
                 EditorUserBuildSettings.buildAppBundle = false;
                 EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
+                // Mono + ARMv7: the fastest path to an installable APK on a 2-vCPU runner.
                 PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android,
                     ScriptingImplementation.Mono2x);
+                PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7;
+                Debug.Log("[Build] scripting backend Mono2x, architectures ARMv7, minSdk " +
+                          (int)PlayerSettings.Android.minSdkVersion);
 
                 BuildPlayerOptions options = new BuildPlayerOptions
                 {

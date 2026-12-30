@@ -220,7 +220,7 @@ jobs:
           set +e
           # -logFile points at a file, not a pipe: when timeout kills xvfb-run the editor child
           # keeps a pipe open forever and the step hangs until the job timeout.
-          timeout -k 60 2700 $DISPLAY_WRAP "$EDITOR" -batchmode \
+          timeout -k 60 3600 $DISPLAY_WRAP "$EDITOR" -batchmode \
             -buildTarget Android \
             -projectPath "$GITHUB_WORKSPACE" \
             -executeMethod IronVeil.EditorTools.BuildScript.Build \
