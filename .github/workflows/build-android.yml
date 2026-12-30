@@ -69,6 +69,10 @@ jobs:
       # Universal 3D template (shipped with the editor, matching this exact version).
       - name: Seed URP assets from the editor template
         run: |
+          if ! grep -q "render-pipelines.universal" Packages/manifest.json; then
+            echo "URP is not a dependency of this branch; nothing to seed"
+            exit 0
+          fi
           EDITOR_DATA="$HOME/Unity/Hub/Editor/6000.0.64f1/Editor/Data"
           TEMPLATE=$(ls "$EDITOR_DATA"/Resources/PackageManager/ProjectTemplates/*universal*3d*.tgz 2>/dev/null | head -1 || true)
           if [ -z "$TEMPLATE" ]; then

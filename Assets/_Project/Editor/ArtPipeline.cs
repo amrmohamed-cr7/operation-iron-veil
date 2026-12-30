@@ -250,7 +250,10 @@ namespace IronVeil.EditorTools
                     return direct;
                 }
 
-                if (!File.Exists(path))
+                // The editor's working directory is not guaranteed in batchmode, so resolve the
+                // asset path against the project folder before touching the importer.
+                string absolute = Path.Combine(Path.GetFullPath(Path.Combine(Application.dataPath, "..")), path);
+                if (!File.Exists(absolute))
                 {
                     break;
                 }

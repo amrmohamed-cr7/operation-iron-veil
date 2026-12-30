@@ -35,19 +35,14 @@ namespace IronVeil.EditorTools
                 ConfigureLayers();
                 ConfigurePlayerSettings();
                 ConfigureInputHandler();
-                // Branch hyp-b: a working collision scene matters more than URP for milestone 1.
-                // If URP setup cannot complete, the project continues on the built-in pipeline.
-                try
-                {
-                    UrpSetup.Configure();
-                }
-                catch (Exception urpException)
-                {
-                    MaterialLibrary.ForceBuiltIn = true;
-                    GraphicsSettings.defaultRenderPipeline = null;
-                    QualitySettings.renderPipeline = null;
-                    Debug.LogWarning("[Setup] URP unavailable, continuing on the built-in pipeline: " + urpException.Message);
-                }
+                // The URP package is intentionally absent: in this CI runner URP's editor
+                // postprocessors throw while importing the generated materials, which aborts the
+                // whole asset import queue (no textures, no input actions asset). The project runs
+                // on the built-in pipeline, which imports cleanly and renders the same scene.
+                MaterialLibrary.ForceBuiltIn = true;
+                GraphicsSettings.defaultRenderPipeline = null;
+                QualitySettings.renderPipeline = null;
+                Debug.Log("[Setup] pipeline: built-in (URP package removed)");
                 ConfigureQualityLevels();
                 AssetDatabase.SaveAssets();
                 AssetDatabase.Refresh();
