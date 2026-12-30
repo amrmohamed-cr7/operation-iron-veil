@@ -4,6 +4,8 @@ using IronVeil.Core;
 using IronVeil.Input;
 using IronVeil.Player;
 using IronVeil.UI;
+// URP 17 also defines UnityEngine.Rendering.DebugOverlay, so the project's overlay type is aliased.
+using DebugOverlay = IronVeil.UI.DebugOverlay;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;

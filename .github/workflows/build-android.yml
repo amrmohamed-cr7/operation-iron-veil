@@ -66,25 +66,37 @@ jobs:
 
       - name: Configure project (input handler, URP, player settings)
         run: |
-          set -o pipefail
           EDITOR="$HOME/Unity/Hub/Editor/6000.0.64f1/Editor/Unity"
+          set +e
           "$EDITOR" -batchmode -nographics -quit \
             -buildTarget Android \
             -projectPath "$GITHUB_WORKSPACE" \
             -executeMethod IronVeil.EditorTools.ProjectSetup.Configure \
-            -logFile - 2>&1 | tee /tmp/configure.log | tail -80
+            -logFile - 2>&1 | tee /tmp/configure.log | tail -40
+          rc=${PIPESTATUS[0]}
+          set -e
+          echo "--- compiler errors (if any)"
+          grep -nE "error CS" /tmp/configure.log | head -40 || true
+          echo "--- setup markers"
+          grep -nE "\[Setup\]|\[URP\]" /tmp/configure.log | head -20 || true
+          if [ "$rc" -ne 0 ]; then exit "$rc"; fi
           grep -q "\[Setup\] PASS" /tmp/configure.log
 
       - name: Build APK
         run: |
-          set -o pipefail
           EDITOR="$HOME/Unity/Hub/Editor/6000.0.64f1/Editor/Unity"
+          set +e
           "$EDITOR" -batchmode -nographics -quit \
             -buildTarget Android \
             -projectPath "$GITHUB_WORKSPACE" \
             -executeMethod IronVeil.EditorTools.BuildScript.Build \
-            -logFile - 2>&1 | tee /tmp/build.log | tail -100
+            -logFile - 2>&1 | tee /tmp/build.log | tail -60
+          rc=${PIPESTATUS[0]}
+          set -e
+          echo "--- build errors (if any)"
+          grep -nE "error CS|BuildFailedException|Build completed|Build Finished|Exception:" /tmp/build.log | head -40 || true
           ls -l build/ || true
+          if [ "$rc" -ne 0 ]; then exit "$rc"; fi
 
       - name: Runtime self test (play mode, headless)
         if: always()
