@@ -102,7 +102,7 @@ namespace IronVeil.EditorTools
                 // Hand off to delayCall: work started from inside EditorApplication.update runs
                 // in a context where the player build cannot initialise its script compilation
                 // ("Must set an output directory through SetCompileScriptsOutputDirectory").
-                EditorApplication.delayCall += action;
+                EditorApplication.delayCall += () => action();
             }
 
             EditorApplication.update += Tick;
