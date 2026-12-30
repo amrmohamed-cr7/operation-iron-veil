@@ -143,6 +143,8 @@ jobs:
           set -e
           grep -nE "\[Preview\]|\[Scene\]" /tmp/preview.log | head -20 || true
           ls -l Screenshots/ || true
+          # fail loudly: a silent empty screenshot is worse than a red step
+          test -f Screenshots/preview.png
 
       - name: Build APK
         run: |
