@@ -19,6 +19,14 @@ namespace IronVeil.EditorTools
 
         public static void Configure()
         {
+            // -executeMethod runs while Unity is still importing the project, and creating URP
+            // assets then fails with "AssetDatabase cannot load now". Deferring to the first
+            // editor update runs the same code once the import has finished.
+            EditorApplication.delayCall += RunConfigure;
+        }
+
+        private static void RunConfigure()
+        {
             try
             {
                 // A freshly resolved package set can still be importing when this runs, and URP
