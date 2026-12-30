@@ -214,7 +214,10 @@ jobs:
           # A BuildProfileContext written by an earlier editor process is what BuildPlayer tries
           # to load here ("BuildProfileContext asset exists but could not be loaded" -> NRE and a
           # crash in PrepareForBuild). Start the build with no stale profile.
-          rm -rf "ProjectSettings/BuildProfiles" "Assets/Build Profiles" "Assets/BuildProfiles"
+          # A cold Library as well: the build profile context that Configure leaves behind is
+          # what BuildPlayer fails to load here, and rebuilding the database from scratch is the
+          # only way to be sure nothing stale is being read. EditorReadiness waits for the import.
+          rm -rf Library Temp "ProjectSettings/BuildProfiles" "Assets/Build Profiles" "Assets/BuildProfiles"
           ls ProjectSettings/ || true
           # Library is deliberately kept: a cold Library means the build process spends its
           # -executeMethod call inside the project's first import, where the player build cannot
