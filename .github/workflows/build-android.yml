@@ -61,9 +61,15 @@ jobs:
           key: unity-downloads-6000.0.64f1
 
       - name: Fetch CC0 art (pinned manifest)
-        run: bash tools/fetch_assets.sh
+        run: |
+          if [ "${IRONVEIL_SKIP_ART}" = "1" ]; then
+            echo "IRONVEIL_SKIP_ART=1: not downloading art for this build"
+            exit 0
+          fi
+          bash tools/fetch_assets.sh
 
       - name: Art inventory (diagnostic)
+        if: env.IRONVEIL_SKIP_ART != '1'
         run: |
           echo "--- jpg count"
           find Assets/_Project/Art -name '*.jpg' | wc -l
