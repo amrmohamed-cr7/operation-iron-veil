@@ -13,8 +13,8 @@ namespace IronVeil.EditorTools
     /// </summary>
     public static class ArtImportProbe
     {
-        private const string ColorTexture = "Assets/_Project/Art/Textures/Ground054/Ground054_2K-JPG_Color.jpg";
-        private const string NormalTexture = "Assets/_Project/Art/Textures/Ground054/Ground054_2K-JPG_NormalGL.jpg";
+        private const string ColorTexture = "art/Textures/Ground054/Ground054_2K-JPG_Color.jpg";
+        private const string NormalTexture = "art/Textures/Ground054/Ground054_2K-JPG_NormalGL.jpg";
 
         public static void Run()
         {
@@ -25,7 +25,7 @@ namespace IronVeil.EditorTools
 
         private static void Measure()
         {
-            Log("art_root_exists=" + Directory.Exists("Assets/_Project/Art") +
+            Log("art_root_exists=" + Directory.Exists("art") +
                 " skip_art=" + EditorReadiness.SkipArtProbe);
             MeasureOne(ColorTexture, "color");
             MeasureOne(NormalTexture, "normal");
@@ -41,22 +41,17 @@ namespace IronVeil.EditorTools
             }
 
             Stopwatch watch = Stopwatch.StartNew();
-            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
-            long importMs = watch.ElapsedMilliseconds;
+            byte[] bytes = File.ReadAllBytes(path);
+            long readMs = watch.ElapsedMilliseconds;
 
             watch.Restart();
-            Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-            long loadMs = watch.ElapsedMilliseconds;
+            Texture2D texture = new Texture2D(2, 2, TextureFormat.RGBA32, true);
+            bool decoded = texture.LoadImage(bytes);
+            long decodeMs = watch.ElapsedMilliseconds;
 
-            if (texture == null)
-            {
-                Log("RESULT " + label + " import_ms=" + importMs + " load_ms=" + loadMs + " loaded=False");
-                return;
-            }
-
-            Log("RESULT " + label + " import_ms=" + importMs + " load_ms=" + loadMs +
-                " loaded=True size=" + texture.width + "x" + texture.height +
-                " format=" + texture.format);
+            Log("RESULT " + label + " read_ms=" + readMs + " decode_ms=" + decodeMs +
+                " decoded=" + decoded + " bytes=" + bytes.Length +
+                (decoded ? " size=" + texture.width + "x" + texture.height : string.Empty));
         }
 
         private static void Log(string message)

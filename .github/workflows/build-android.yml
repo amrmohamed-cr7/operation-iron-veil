@@ -72,18 +72,18 @@ jobs:
         if: env.IRONVEIL_SKIP_ART != '1'
         run: |
           echo "--- jpg count"
-          find Assets/_Project/Art -name '*.jpg' | wc -l
+          find art -name '*.jpg' | wc -l
           echo "--- texture folders"
-          ls -la Assets/_Project/Art/Textures/ || true
-          ls -la Assets/_Project/Art/Textures/Ground054/ || true
+          ls -la art/Textures/ || true
+          ls -la art/Textures/Ground054/ || true
           echo "--- first bytes of one texture"
-          od -c -N8 Assets/_Project/Art/Textures/Ground054/Ground054_2K-JPG_Color.jpg || true
+          od -c -N8 art/Textures/Ground054/Ground054_2K-JPG_Color.jpg || true
           echo "--- sizes"
-          du -sh Assets/_Project/Art || true
-          find Assets/_Project/Art -name '*.meta' | wc -l
+          du -sh art || true
+          find art -name '*.meta' | wc -l
           # Archive members keep their 2025 timestamps; give Unity a current mtime so its artifact
           # version check cannot reject them as stale.
-          find Assets/_Project/Art -type f -exec touch {} +
+          find art -type f -exec touch {} +
           echo "--- timestamps normalised"
 
       - name: Install Unity 6000.0.64f1 with Android support

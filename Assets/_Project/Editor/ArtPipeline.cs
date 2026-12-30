@@ -80,8 +80,11 @@ namespace IronVeil.EditorTools
     public static class MaterialLibrary
     {
         public const string MaterialRoot = "Assets/_Project/Art/Materials";
-        public const string TextureRoot = "Assets/_Project/Art/Textures";
-        public const string ModelRoot = "Assets/_Project/Art/Models";
+        public const string TextureRoot = "art/Textures";
+        public const string ModelRoot = "art/Models";
+
+        /// <summary>Where the textures loaded straight off disk are saved as real assets.</summary>
+        public const string GeneratedRoot = "Assets/_Project/Art/Generated";
 
         private const string LitShaderName = "Universal Render Pipeline/Lit";
 
@@ -223,6 +226,11 @@ namespace IronVeil.EditorTools
             return material;
         }
 
+        /// <summary>
+        /// Loads a texture straight from the downloaded JPEG. Unity's texture importer is unusable
+        /// on this runner (see fetch_assets.sh), so the bytes are decoded here and the result is
+        /// saved as a native asset the materials and the player build can reference.
+        /// </summary>
         private static Texture2D LoadTexture(string path)
         {
             if (EditorReadiness.SkipArtProbe)
@@ -230,34 +238,44 @@ namespace IronVeil.EditorTools
                 return null;
             }
 
-            // Never call AssetDatabase.ImportAsset from here: this code runs while the editor is
-            // importing the project, and re-importing from inside that queue is what produced
-            // "An infinite import loop has been detected" and left every texture unimported.
-            Texture2D direct = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-            if (direct != null)
-            {
-                return direct;
-            }
-
-            // The download archives do not always keep the layout the manifest assumes, so fall
-            // back to finding the same file name anywhere in the project before giving up.
             string fileName = Path.GetFileNameWithoutExtension(path);
-            foreach (string guid in AssetDatabase.FindAssets("t:Texture2D"))
+            string generated = GeneratedRoot + "/" + fileName + ".asset";
+            Texture2D existing = AssetDatabase.LoadAssetAtPath<Texture2D>(generated);
+            if (existing != null)
             {
-                string candidatePath = AssetDatabase.GUIDToAssetPath(guid);
-                if (Path.GetFileNameWithoutExtension(candidatePath) == fileName)
-                {
-                    Texture2D found = AssetDatabase.LoadAssetAtPath<Texture2D>(candidatePath);
-                    if (found != null)
-                    {
-                        Debug.Log("[Art] Texture " + path + " resolved to " + candidatePath);
-                        return found;
-                    }
-                }
+                return existing;
             }
 
-            Debug.LogWarning("[Art] Texture not found: " + path);
-            return null;
+            if (!File.Exists(path))
+            {
+                Debug.LogWarning("[Art] Texture file not found: " + path);
+                return null;
+            }
+
+            Texture2D texture = new Texture2D(2, 2, TextureFormat.RGBA32, true);
+            if (!texture.LoadImage(File.ReadAllBytes(path)))
+            {
+                Debug.LogWarning("[Art] Could not decode " + path);
+                return null;
+            }
+
+            texture.name = fileName;
+            texture.wrapMode = TextureWrapMode.Repeat;
+            texture.anisoLevel = 4;
+            try
+            {
+                // Raw RGBA32 at 2K is 16 MB per map; ETC2 keeps the set near 2 MB each.
+                EditorUtility.CompressTexture(texture, TextureFormat.ETC2_RGBA8, 50);
+            }
+            catch (System.Exception exception)
+            {
+                Debug.LogWarning("[Art] Compression skipped for " + fileName + ": " + exception.Message);
+            }
+
+            Directory.CreateDirectory(GeneratedRoot);
+            AssetDatabase.CreateAsset(texture, generated);
+            Debug.Log("[Art] decoded " + path + " -> " + generated + " (" + texture.width + "x" + texture.height + ")");
+            return texture;
         }
     }
 }

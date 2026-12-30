@@ -42,6 +42,17 @@ while IFS=$'\t' read -r url dest unzip_dir; do
   echo "unpacked $unzip_dir"
 done < /tmp/asset_list.tsv
 
+# Unity's importer never finishes on this runner: importing one texture returns in ~70 ms with
+# asTexture2D=null, the editor logs "Build asset version error" and "An infinite import loop has
+# been detected" for the art folders. So the art lives outside Assets/ and the editor reads the
+# JPEG bytes itself when it builds the materials.
+if [ -d Assets/_Project/Art ]; then
+  mkdir -p art
+  mv Assets/_Project/Art/* art/
+  rmdir Assets/_Project/Art
+  echo "art relocated to art/ (outside Assets, nothing for Unity to import)"
+fi
+
 echo "asset fetch complete"
 find Assets/_Project/Art -type f | wc -l
 du -sh Assets/_Project/Art

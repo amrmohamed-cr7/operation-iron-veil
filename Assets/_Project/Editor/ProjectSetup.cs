@@ -22,7 +22,7 @@ namespace IronVeil.EditorTools
             // -executeMethod runs while Unity is still importing the project. Exiting the editor
             // during that import leaves the artifact database unusable for every later process
             // ("Import Error Code 4: Build asset version error"), so wait for a readable asset.
-            EditorReadiness.WhenAssetReady(RunConfigure, EditorReadiness.ProbeAssetPath, 12.0, "Setup");
+            EditorReadiness.WhenAssetReady(RunConfigure, EditorReadiness.ProbeScriptPath, 12.0, "Setup", false);
         }
 
         private static void RunConfigure()
