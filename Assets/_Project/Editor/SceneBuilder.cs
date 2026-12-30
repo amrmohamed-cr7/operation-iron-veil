@@ -155,7 +155,7 @@ namespace IronVeil.EditorTools
             {
                 RenderSettings.skybox = sky;
                 RenderSettings.ambientMode = AmbientMode.Skybox;
-                RenderSettings.ambientIntensity = 1f;
+                RenderSettings.ambientIntensity = 0.7f;
             }
             else
             {
@@ -175,7 +175,7 @@ namespace IronVeil.EditorTools
             Light sun = sunObject.AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.color = new Color(1f, 0.96f, 0.9f);
-            sun.intensity = 1.15f;
+            sun.intensity = 0.85f;
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = 0.85f;
 
@@ -185,7 +185,7 @@ namespace IronVeil.EditorTools
             Light fill = fillObject.AddComponent<Light>();
             fill.type = LightType.Point;
             fill.color = new Color(0.75f, 0.85f, 1f);
-            fill.intensity = 6f;
+            fill.intensity = 3f;
             fill.range = 14f;
             fill.shadows = LightShadows.None;
 
@@ -610,10 +610,19 @@ namespace IronVeil.EditorTools
             SetField(hud, "scaleRoot", (RectTransform)controls.transform);
             SetField(hud, "controlGroup", controls.GetComponent<CanvasGroup>());
 
-            GameObject eventSystemObject = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
-            eventSystemObject.transform.SetParent(parent, false);
-            InputSystemUIInputModule module = eventSystemObject.GetComponent<InputSystemUIInputModule>();
-            module.AssignDefaultActions();
+            try
+            {
+                GameObject eventSystemObject = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+                eventSystemObject.transform.SetParent(parent, false);
+                InputSystemUIInputModule module = eventSystemObject.GetComponent<InputSystemUIInputModule>();
+                module.AssignDefaultActions();
+            }
+            catch (System.Exception exception)
+            {
+                // The Input System throws while resolving UI actions in batchmode; the HUD is still
+                // usable through the touch components, so the scene build must not stop here.
+                Debug.LogWarning("[Scene] UI input module could not be initialised: " + exception.Message);
+            }
         }
 
         private static void CreateButton(Transform parent, string name, string label, TouchButtonAction action,

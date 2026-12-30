@@ -243,12 +243,31 @@ namespace IronVeil.EditorTools
         private static Texture2D LoadTexture(string path)
         {
             Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-            if (texture == null)
+            if (texture != null)
             {
-                Debug.LogWarning("[Art] Texture not found: " + path);
+                return texture;
             }
 
-            return texture;
+            // The download archives do not always keep the layout the manifest assumes, so fall
+            // back to finding the same file name anywhere in the project before giving up.
+            string fileName = Path.GetFileNameWithoutExtension(path);
+            string[] candidates = AssetDatabase.FindAssets(fileName + " t:Texture2D");
+            foreach (string guid in candidates)
+            {
+                string candidatePath = AssetDatabase.GUIDToAssetPath(guid);
+                if (Path.GetFileNameWithoutExtension(candidatePath) == fileName)
+                {
+                    Texture2D found = AssetDatabase.LoadAssetAtPath<Texture2D>(candidatePath);
+                    if (found != null)
+                    {
+                        Debug.Log("[Art] Texture " + path + " resolved to " + candidatePath);
+                        return found;
+                    }
+                }
+            }
+
+            Debug.LogWarning("[Art] Texture not found: " + path);
+            return null;
         }
     }
 }

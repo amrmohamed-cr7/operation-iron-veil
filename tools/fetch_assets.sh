@@ -34,6 +34,9 @@ while IFS=$'\t' read -r url dest unzip_dir; do
   [ "$unzip_dir" = "-" ] && continue
   mkdir -p "$unzip_dir"
   unzip -o -q "$dest" -d "$unzip_dir"
+  # ambientCG archives nest their files one folder deep; flatten them into $unzip_dir
+  find "$unzip_dir" -mindepth 2 -type f -exec mv -f {} "$unzip_dir"/ \;
+  find "$unzip_dir" -mindepth 1 -type d -empty -delete
   rm -f "$dest"
   find "$unzip_dir" -type f ! -name '*_Color.jpg' ! -name '*_NormalGL.jpg' -delete
   echo "unpacked $unzip_dir"
