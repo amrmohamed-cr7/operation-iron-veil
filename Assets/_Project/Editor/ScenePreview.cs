@@ -52,6 +52,8 @@ namespace IronVeil.EditorTools
                     Debug.LogWarning("[Preview] no scene asset on disk; capturing the open scene as it is");
                 }
 
+                RepairBrokenMaterials();
+
                 Camera camera = FindCamera();
                 if (camera == null)
                 {
@@ -94,6 +96,42 @@ namespace IronVeil.EditorTools
                 Debug.LogError("[Preview] FAILED: " + exception);
                 EditorApplication.Exit(1);
             }
+        }
+
+        /// <summary>
+        /// The asset database on this runner fails to re-import generated materials ("Build asset
+        /// version error"), so a scene reopened from disk can point at a material that is not
+        /// there and Unity paints those objects magenta. Re-assign anything broken by name before
+        /// the picture is taken, and say what was repaired.
+        /// </summary>
+        private static void RepairBrokenMaterials()
+        {
+            Renderer[] renderers = UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+            int repaired = 0;
+            foreach (Renderer renderer in renderers)
+            {
+                Material material = renderer.sharedMaterial;
+                bool broken = material == null || material.shader == null ||
+                              material.shader.name == "Hidden/InternalErrorShader" ||
+                              material.shader.name.StartsWith("Hidden/");
+                if (!broken)
+                {
+                    continue;
+                }
+
+                string modelId = renderer.gameObject.name.Split('_')[0];
+                Material replacement = MaterialLibrary.ModelFallbackMaterial(modelId, 0.3f, 0.3f);
+                if (replacement == null)
+                {
+                    continue;
+                }
+
+                renderer.sharedMaterial = replacement;
+                repaired++;
+                Debug.Log("[Preview] repaired material on " + renderer.gameObject.name + " -> " + replacement.name);
+            }
+
+            Debug.Log("[Preview] material repair pass: " + repaired + " renderer(s) repaired of " + renderers.Length);
         }
 
         private static Camera FindCamera()
