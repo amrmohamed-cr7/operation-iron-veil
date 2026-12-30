@@ -154,12 +154,12 @@ namespace IronVeil.EditorTools
             {
                 RenderSettings.skybox = sky;
                 RenderSettings.ambientMode = AmbientMode.Skybox;
-                RenderSettings.ambientIntensity = 0.7f;
+                RenderSettings.ambientIntensity = 0.35f;
             }
             else
             {
                 RenderSettings.ambientMode = AmbientMode.Flat;
-                RenderSettings.ambientLight = new Color(0.42f, 0.45f, 0.5f);
+                RenderSettings.ambientLight = new Color(0.20f, 0.22f, 0.26f);
             }
 
             RenderSettings.fog = true;
@@ -174,7 +174,7 @@ namespace IronVeil.EditorTools
             Light sun = sunObject.AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.color = new Color(1f, 0.96f, 0.9f);
-            sun.intensity = 0.85f;
+            sun.intensity = 0.55f;
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = 0.85f;
 
@@ -184,7 +184,7 @@ namespace IronVeil.EditorTools
             Light fill = fillObject.AddComponent<Light>();
             fill.type = LightType.Point;
             fill.color = new Color(0.75f, 0.85f, 1f);
-            fill.intensity = 3f;
+            fill.intensity = 1.2f;
             fill.range = 14f;
             fill.shadows = LightShadows.None;
 
@@ -194,7 +194,7 @@ namespace IronVeil.EditorTools
             Light platformLight = platformLightObject.AddComponent<Light>();
             platformLight.type = LightType.Point;
             platformLight.color = new Color(1f, 0.92f, 0.78f);
-            platformLight.intensity = 8f;
+            platformLight.intensity = 3f;
             platformLight.range = 18f;
             platformLight.shadows = LightShadows.None;
 

@@ -258,7 +258,9 @@ namespace IronVeil.EditorTools
                 return null;
             }
 
-            Texture2D texture = new Texture2D(2, 2, TextureFormat.RGBA32, true);
+            // sRGB data: the JPEG holds display-referred colour, and the shader converts it to linear.
+            // Marking it linear would brighten every surface twice over.
+            Texture2D texture = new Texture2D(2, 2, TextureFormat.RGBA32, true, false);
             if (!texture.LoadImage(File.ReadAllBytes(path)))
             {
                 Debug.LogWarning("[Art] Could not decode " + path);
