@@ -39,7 +39,8 @@ namespace IronVeil.EditorTools
 
         public static void BuildAll()
         {
-            AssetDatabase.Refresh();
+            // No AssetDatabase.Refresh() here: the build entry point already waits for the import
+            // queue to finish, and refreshing from inside it re-enters the queue.
             EnsureFolders();
 
             InputActionAsset inputAsset = InputActionsBuilder.EnsureInputAsset();
@@ -107,8 +108,6 @@ namespace IronVeil.EditorTools
             {
                 EnsureFolder(folder);
             }
-
-            AssetDatabase.Refresh();
         }
 
         private static Transform NewGroup(string name, Transform parent)

@@ -17,10 +17,34 @@ namespace IronVeil.EditorTools
         public const string OutputFolder = "Screenshots";
         public const string OutputPath = OutputFolder + "/preview.png";
 
+        private static bool _waiting;
+        private static DateTime _waitStartedUtc;
+
         public static void Capture()
         {
-            // Same reason as BuildScript: run after the first import, not during it.
-            EditorApplication.delayCall += RunCapture;
+            // Same reason as BuildScript: run once the import queue has finished, not during it.
+            _waitStartedUtc = DateTime.UtcNow;
+            _waiting = true;
+            EditorApplication.update += WaitForIdle;
+        }
+
+        private static void WaitForIdle()
+        {
+            bool busy = EditorApplication.isCompiling || EditorApplication.isUpdating;
+            bool timedOut = (DateTime.UtcNow - _waitStartedUtc).TotalMinutes > 20.0;
+            if (busy && !timedOut)
+            {
+                return;
+            }
+
+            EditorApplication.update -= WaitForIdle;
+            if (!_waiting)
+            {
+                return;
+            }
+
+            _waiting = false;
+            RunCapture();
         }
 
         private static void RunCapture()

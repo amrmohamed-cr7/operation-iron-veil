@@ -242,36 +242,19 @@ namespace IronVeil.EditorTools
 
         private static Texture2D LoadTexture(string path)
         {
-            for (int attempt = 1; attempt <= 3; attempt++)
+            // Never call AssetDatabase.ImportAsset from here: this code runs while the editor is
+            // importing the project, and re-importing from inside that queue is what produced
+            // "An infinite import loop has been detected" and left every texture unimported.
+            Texture2D direct = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (direct != null)
             {
-                Texture2D direct = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-                if (direct != null)
-                {
-                    return direct;
-                }
-
-                // The editor's working directory is not guaranteed in batchmode, so resolve the
-                // asset path against the project folder before touching the importer.
-                string absolute = Path.Combine(Path.GetFullPath(Path.Combine(Application.dataPath, "..")), path);
-                if (!File.Exists(absolute))
-                {
-                    break;
-                }
-
-                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
-            }
-
-            Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-            if (texture != null)
-            {
-                return texture;
+                return direct;
             }
 
             // The download archives do not always keep the layout the manifest assumes, so fall
             // back to finding the same file name anywhere in the project before giving up.
             string fileName = Path.GetFileNameWithoutExtension(path);
-            string[] candidates = AssetDatabase.FindAssets(fileName + " t:Texture2D");
-            foreach (string guid in candidates)
+            foreach (string guid in AssetDatabase.FindAssets("t:Texture2D"))
             {
                 string candidatePath = AssetDatabase.GUIDToAssetPath(guid);
                 if (Path.GetFileNameWithoutExtension(candidatePath) == fileName)

@@ -29,8 +29,6 @@ namespace IronVeil.EditorTools
                 return existing;
             }
 
-            AssetDatabase.ImportAsset(AssetPath, ImportAssetOptions.ForceSynchronousImport);
-
             InputActionAsset imported = AssetDatabase.LoadAssetAtPath<InputActionAsset>(AssetPath);
             if (imported != null)
             {
@@ -85,20 +83,14 @@ namespace IronVeil.EditorTools
             }
 
             asset.name = "IronVeilInput";
+            // CreateAsset registers the object as the asset's main object, so it is returned
+            // directly: no re-import and no reload, both of which re-enter the import queue.
             AssetDatabase.CreateAsset(asset, GeneratedPath);
             AssetDatabase.SaveAssets();
-            AssetDatabase.ImportAsset(GeneratedPath, ImportAssetOptions.ForceSynchronousImport);
-
-            InputActionAsset saved = AssetDatabase.LoadAssetAtPath<InputActionAsset>(GeneratedPath);
-            if (saved == null)
-            {
-                Debug.LogError("[Input] Materialised asset could not be reloaded: " + GeneratedPath);
-                return null;
-            }
 
             Debug.Log("[Input] Materialised the input actions into " + GeneratedPath +
-                      " (maps: " + saved.actionMaps.Count + ")");
-            return saved;
+                      " (maps: " + asset.actionMaps.Count + ")");
+            return asset;
         }
 
         /// <summary>
