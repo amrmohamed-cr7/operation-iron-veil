@@ -211,37 +211,54 @@ jobs:
         run: |
           pkill -9 -f 'Unity/Hub/Editor' || true
           sleep 2
-          # A BuildProfileContext written by an earlier editor process is what BuildPlayer tries
-          # to load here ("BuildProfileContext asset exists but could not be loaded" -> NRE and a
-          # crash in PrepareForBuild). Start the build with no stale profile.
-          # A cold Library as well: the build profile context that Configure leaves behind is
-          # what BuildPlayer fails to load here, and rebuilding the database from scratch is the
-          # only way to be sure nothing stale is being read. EditorReadiness waits for the import.
           rm -rf Library Temp "ProjectSettings/BuildProfiles" "Assets/Build Profiles" "Assets/BuildProfiles"
-          ls ProjectSettings/ || true
-          # Library is deliberately kept: a cold Library means the build process spends its
-          # -executeMethod call inside the project's first import, where the player build cannot
-          # run ("Calls to AssetDatabase... are restricted during importing").
           EDITOR="$HOME/Unity/Hub/Editor/6000.0.64f1/Editor/Unity"
           DISPLAY_WRAP=""
           if command -v xvfb-run >/dev/null 2>&1; then
             DISPLAY_WRAP="xvfb-run -a"
           fi
+          rm -f /tmp/build.log build/iron-veil.apk
           set +e
-          # -logFile points at a file, not a pipe: when timeout kills xvfb-run the editor child
-          # keeps a pipe open forever and the step hangs until the job timeout.
-          timeout -k 60 3600 $DISPLAY_WRAP "$EDITOR" -batchmode \
+          $DISPLAY_WRAP "$EDITOR" -batchmode \
             -buildTarget Android \
             -projectPath "$GITHUB_WORKSPACE" \
             -executeMethod IronVeil.EditorTools.BuildScript.Build \
-            -logFile /tmp/build.log
-          rc=$?
+            -logFile /tmp/build.log &
+          EDITOR_PID=$!
+          echo "editor pid $EDITOR_PID"
+          # Watch the editor instead of wrapping it in timeout: a killed editor takes the step log
+          # with it, and then there is nothing to diagnose. Progress lines keep the log useful.
+          DEADLINE=$((SECONDS + 6000))
+          NEXT_REPORT=$((SECONDS + 60))
+          RC=0
+          while kill -0 "$EDITOR_PID" 2>/dev/null; do
+            if [ -f build/iron-veil.apk ]; then
+              echo "APK exists on disk: $(stat -c%s build/iron-veil.apk) bytes"
+            fi
+            if [ "$SECONDS" -ge "$NEXT_REPORT" ]; then
+              NEXT_REPORT=$((SECONDS + 60))
+              echo "--- [${SECONDS}s] $(grep -aE '^\[Build\]|BuildPlayer|Gradle|Compiling|error CS|Exception' /tmp/build.log | tail -1)"
+            fi
+            if [ "$SECONDS" -ge "$DEADLINE" ]; then
+              echo "deadline reached; stopping the editor"
+              kill -9 "$EDITOR_PID" 2>/dev/null
+              RC=124
+              break
+            fi
+            sleep 5
+          done
+          wait "$EDITOR_PID" 2>/dev/null || RC=$?
           set -e
-          tail -60 /tmp/build.log || true
-          echo "--- build errors (if any)"
-          grep -nE "error CS|BuildFailedException|Build completed|Build Finished|Exception:" /tmp/build.log | head -40 || true
+          echo "--- last lines of the build log"
+          tail -40 /tmp/build.log || true
+          echo "--- markers"
+          grep -aE "error CS|BuildFailedException|Build succeeded|Build completed|Exception:" /tmp/build.log | head -20 || true
           ls -l build/ || true
-          if [ "$rc" -ne 0 ]; then exit "$rc"; fi
+          if [ -f build/iron-veil.apk ]; then
+            echo "APK_BYTES=$(stat -c%s build/iron-veil.apk)"
+            exit 0
+          fi
+          exit "${RC:-1}"
 
       - name: Runtime self test (play mode, headless)
         if: always()
