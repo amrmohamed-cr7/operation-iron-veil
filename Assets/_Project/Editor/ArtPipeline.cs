@@ -174,10 +174,16 @@ namespace IronVeil.EditorTools
 
             Material material = new Material(shader) { name = "M_Sky" };
             Texture2D hdri = AssetDatabase.LoadAssetAtPath<Texture2D>(hdriAssetPath);
-            if (hdri != null)
+            if (hdri == null)
             {
-                material.SetTexture("_MainTex", hdri);
+                // A skybox material with no texture still counts as a skybox, so the scene would
+                // sample ambient from a blank sky and wash every surface out. No HDRI means the
+                // caller must fall back to flat ambient instead.
+                Debug.Log("[Art] HDRI not available at " + hdriAssetPath + "; using flat ambient.");
+                return null;
             }
+
+            material.SetTexture("_MainTex", hdri);
 
             material.SetFloat("_Exposure", 1f);
             AssetDatabase.CreateAsset(material, assetPath);
