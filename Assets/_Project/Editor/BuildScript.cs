@@ -67,11 +67,22 @@ namespace IronVeil.EditorTools
                 // The Input System's build preprocessor dereferences InputSystem.settings, which is
                 // null when the package never produced its settings asset in this project. A
                 // temporary instance is enough for the build and avoids an NRE mid-preprocess.
-                if (UnityEngine.InputSystem.InputSystem.settings == null)
+                // Reading InputSystem.settings itself throws when the module never initialised in
+                // this process, so this is best effort only: the package logs the same failure in
+                // its own build preprocessor and the build carries on.
+                try
                 {
-                    UnityEngine.InputSystem.InputSystem.settings =
-                        ScriptableObject.CreateInstance<UnityEngine.InputSystem.InputSettings>();
-                    Debug.Log("[Build] created in-memory Input System settings");
+                    if (UnityEngine.InputSystem.InputSystem.settings == null)
+                    {
+                        UnityEngine.InputSystem.InputSystem.settings =
+                            ScriptableObject.CreateInstance<UnityEngine.InputSystem.InputSettings>();
+                        Debug.Log("[Build] created in-memory Input System settings");
+                    }
+                }
+                catch (Exception inputException)
+                {
+                    Debug.LogWarning("[Build] Input System settings unavailable in this process: " +
+                                     inputException.GetType().Name);
                 }
 
                 // Initialise the player compilation pipeline for Android explicitly: without a
