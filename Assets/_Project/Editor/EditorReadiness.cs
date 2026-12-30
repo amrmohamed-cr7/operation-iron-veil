@@ -5,12 +5,13 @@ using UnityEngine;
 namespace IronVeil.EditorTools
 {
     /// <summary>
-    /// Runs editor work only once the project has actually finished importing. In batchmode a
-    /// single delayCall, and EditorApplication.update, both fire while the import queue is still
-    /// running: working then makes every asset import fail ("Build asset version error") and the
-    /// player build crash with "Calls to AssetDatabase.UnregisterCustomDependencyPrefixFilter are
-    /// restricted during importing". This waits for the editor to be idle and stay idle, and for a
-    /// known asset to be loadable.
+    /// Runs editor work only once the project has finished importing. In batchmode both a single
+    /// delayCall and EditorApplication.update fire while the import queue is still running, and
+    /// working then breaks everything: asset imports fail with "Build asset version error", the
+    /// editor throws "Calls to AssetDatabase.UnregisterCustomDependencyPrefixFilter are restricted
+    /// during importing", and BuildPlayer dies with "Must set an output directory through
+    /// SetCompileScriptsOutputDirectory". So: wait for idle, force the queue to drain, verify a
+    /// known asset loads, and only then act.
     /// </summary>
     public static class EditorReadiness
     {
@@ -23,7 +24,7 @@ namespace IronVeil.EditorTools
 
         private const double IdleSecondsRequired = 5.0;
 
-        /// <summary>Set when CI builds without the downloaded art (see ArtPipeline).</summary>
+        /// <summary>Set when CI builds without the downloaded art.</summary>
         public static bool SkipArtProbe
         {
             get { return Environment.GetEnvironmentVariable("IRONVEIL_SKIP_ART") == "1"; }
@@ -58,45 +59,39 @@ namespace IronVeil.EditorTools
                 bool idleLongEnough = idleSince.HasValue &&
                                       (DateTime.UtcNow - idleSince.Value).TotalSeconds >= IdleSecondsRequired;
 
-                bool assetReady = SkipArtProbe
-                    ? AssetDatabase.LoadAssetAtPath<MonoScript>(ProbeScriptPath) != null
-                    : AssetDatabase.LoadAssetAtPath<Texture2D>(probePath) != null;
-
-                if ((!idleLongEnough || !assetReady) && !timedOut)
+                if (!idleLongEnough && !timedOut)
                 {
-                    if (!reported && (DateTime.UtcNow - started).TotalSeconds > 30)
+                    return;
+                }
+
+                if (!reported)
+                {
+                    reported = true;
+                    Debug.Log("[" + label + "] editor idle, forcing the import queue to drain");
+                }
+
+                bool assetReady = false;
+                for (int attempt = 0; attempt < 12; attempt++)
+                {
+                    AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                    assetReady = SkipArtProbe
+                        ? AssetDatabase.LoadAssetAtPath<MonoScript>(ProbeScriptPath) != null
+                        : AssetDatabase.LoadAssetAtPath<Texture2D>(probePath) != null;
+                    if (assetReady || timedOut)
                     {
-                        reported = true;
-                        Debug.Log("[" + label + "] waiting for the project import to finish");
+                        break;
                     }
 
-                    return;
+                    System.Threading.Thread.Sleep(5000);
                 }
 
                 done = true;
                 EditorApplication.update -= Tick;
 
-                if (!assetReady && !timedOut)
-                {
-                    // Force the queue to finish and verify: in batchmode the initial import can
-                    // still be running while the editor reports itself idle.
-                    for (int attempt = 0; attempt < 10 && !assetReady; attempt++)
-                    {
-                        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-                        assetReady = SkipArtProbe
-                            ? AssetDatabase.LoadAssetAtPath<MonoScript>(ProbeScriptPath) != null
-                            : AssetDatabase.LoadAssetAtPath<Texture2D>(probePath) != null;
-                        if (!assetReady)
-                        {
-                            System.Threading.Thread.Sleep(3000);
-                        }
-                    }
-                }
-
                 if (!assetReady)
                 {
-                    Debug.LogWarning("[" + label + "] probe asset never became readable after " +
-                                     timeoutMinutes + " minutes; continuing so the log shows why.");
+                    Debug.LogWarning("[" + label + "] probe asset still not readable after " +
+                                     (int)(DateTime.UtcNow - started).TotalSeconds + "s; continuing so the log shows why.");
                 }
                 else
                 {
