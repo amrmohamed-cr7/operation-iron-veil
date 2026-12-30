@@ -71,7 +71,7 @@ jobs:
         run: |
           LICENSE_STATE=$(timeout 90 unity license status 2>&1 || true)
           echo "$LICENSE_STATE"
-          if echo "$LICENSE_STATE" | grep -qi "active"; then
+          if ! echo "$LICENSE_STATE" | grep -qi "none active"; then
             echo "licence already active from the restored store"
           else
             bash tools/unity_signin.sh 2
