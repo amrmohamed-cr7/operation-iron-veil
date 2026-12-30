@@ -15,10 +15,29 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-22.04
-    timeout-minutes: 150
+    timeout-minutes: 180
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Install Unity CLI
+        uses: Unity-Technologies/setup-unity-cli@v1
+
+      # Licensing runs first: it needs only the CLI, and the interactive approval link
+      # has to reach a human while there is still most of the job left to build.
+      - name: Ensure Unity sign-in and license
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          LICENSE_STATE=$(timeout 90 unity license status 2>&1 || true)
+          echo "$LICENSE_STATE"
+          if echo "$LICENSE_STATE" | grep -qi "none active"; then
+            bash tools/unity_signin.sh 2
+            timeout 240 unity license activate --personal --accept-eula --non-interactive
+          else
+            echo "licence already active"
+          fi
+          timeout 90 unity license status || true
 
       - name: Free disk space
         run: |
@@ -26,27 +45,11 @@ jobs:
           sudo rm -rf /usr/local/lib/android /opt/hostedtoolcache /usr/share/dotnet /usr/local/share/boost 2>/dev/null || true
           df -h /
 
-      - name: Install Unity CLI
-        uses: Unity-Technologies/setup-unity-cli@v1
-
       - name: Cache Unity downloads
         uses: actions/cache@v4
         with:
           path: ~/.config/unityhub/downloads
           key: unity-downloads-6000.0.64f1
-
-      - name: Restore Unity credential store
-        env:
-          UNITY_STORE_B64: ${{ secrets.UNITY_STORE_B64 }}
-        run: |
-          if [ -n "$UNITY_STORE_B64" ]; then
-            echo "$UNITY_STORE_B64" | base64 -d | tar xzf - -C "$HOME" || true
-            echo "restored credential store"
-          else
-            echo "no stored credential; the editor will need a fresh licence"
-          fi
-          timeout 60 unity license status || echo "license status timed out or failed"
-          timeout 60 unity auth status --format json || echo "auth status timed out or failed"
 
       - name: Fetch CC0 art (pinned manifest)
         run: bash tools/fetch_assets.sh
@@ -56,47 +59,6 @@ jobs:
           unity install 6000.0.64f1 -m android --accept-eula --non-interactive -y
           df -h /
 
-      - name: Diagnose Unity network and CLI
-        run: |
-          unity --version || true
-          echo "--- app-linking channel endpoint reachability"
-          curl -s -o /dev/null -w "channel_endpoint_http=%{http_code} time=%{time_total}\n" \
-            --max-time 20 "https://services.api.unity.com/app-linking/v1/login/channel/probe" || echo "channel endpoint unreachable"
-          curl -s -o /dev/null -w "unity_api_http=%{http_code}\n" --max-time 20 "https://api.unity.com/v1/oauth2/authorize" || echo "oauth endpoint unreachable"
-          curl -s -o /dev/null -w "licensing_http=%{http_code}\n" --max-time 20 "https://license.unity3d.com/" || echo "licensing endpoint unreachable"
-
-      - name: Ensure Unity sign-in and license
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          LICENSE_STATE=$(timeout 90 unity license status 2>&1 || true)
-          echo "$LICENSE_STATE"
-          if ! echo "$LICENSE_STATE" | grep -qi "none active"; then
-            echo "licence already active from the restored store"
-          else
-            bash tools/unity_signin.sh 2
-            timeout 240 unity license activate --personal --accept-eula --non-interactive
-          fi
-          timeout 90 unity license status || true
-
-      - name: Export Unity credential store (temporary, private artifact)
-        if: always()
-        run: |
-          unity auth status --format json || true
-          unity license status --format json || true
-          tar czf /tmp/unity-store.tgz -C "$HOME" \
-            .config/unity3d .local/share/unity3d .config/unityhub .local/share/unityhub \
-            .local/share/unity .config/unity .cache/unity3d 2>/dev/null || true
-          ls -l /tmp/unity-store.tgz || true
-
-      - name: Upload credential store
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: unity-store
-          path: /tmp/unity-store.tgz
-          if-no-files-found: ignore
-
       - name: Configure project (input handler, URP, player settings)
         run: |
           set -o pipefail
@@ -105,7 +67,7 @@ jobs:
             -buildTarget Android \
             -projectPath "$GITHUB_WORKSPACE" \
             -executeMethod IronVeil.EditorTools.ProjectSetup.Configure \
-            -logFile - 2>&1 | tee /tmp/configure.log | tail -60
+            -logFile - 2>&1 | tee /tmp/configure.log | tail -80
           grep -q "\[Setup\] PASS" /tmp/configure.log
 
       - name: Build APK
@@ -116,7 +78,7 @@ jobs:
             -buildTarget Android \
             -projectPath "$GITHUB_WORKSPACE" \
             -executeMethod IronVeil.EditorTools.BuildScript.Build \
-            -logFile - 2>&1 | tee /tmp/build.log | tail -80
+            -logFile - 2>&1 | tee /tmp/build.log | tail -100
           ls -l build/ || true
 
       - name: Runtime self test (play mode, headless)
@@ -138,7 +100,7 @@ jobs:
           if [ -f "$APK" ]; then
             ls -l "$APK"
             echo "APK_BYTES=$(stat -c%s "$APK")"
-            python3 -c "import zipfile,sys; z=zipfile.ZipFile('$APK'); n=z.namelist(); print('entries',len(n)); print('has manifest', 'AndroidManifest.xml' in n)"
+            python3 -c "import zipfile;z=zipfile.ZipFile('$APK');n=z.namelist();print('entries',len(n));print('has manifest','AndroidManifest.xml' in n)"
           else
             echo "NO APK PRODUCED"
           fi
