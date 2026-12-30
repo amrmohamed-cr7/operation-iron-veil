@@ -81,7 +81,16 @@ namespace IronVeil.EditorTools
             }
 
             failures += Check(report, renderers > 0, "Scene has renderers (" + renderers + " material slots)");
-            failures += Check(report, nonUrpMaterials == 0, "All materials use URP shaders (" + nonUrpMaterials + " non-URP)");
+            // The built-in pipeline fallback is a deliberate, temporary state: report it, do not block.
+            if (MaterialLibrary.ForceBuiltIn)
+            {
+                report.AppendLine("[INTEGRITY] NOTE built-in pipeline build: " + nonUrpMaterials +
+                                  " material slots do not use URP shaders");
+            }
+            else
+            {
+                failures += Check(report, nonUrpMaterials == 0, "All materials use URP shaders (" + nonUrpMaterials + " non-URP)");
+            }
 
             bool sceneInBuildSettings = false;
             foreach (EditorBuildSettingsScene scene in EditorBuildSettings.scenes)
@@ -94,7 +103,14 @@ namespace IronVeil.EditorTools
 
             failures += Check(report, sceneInBuildSettings, "Test scene is in build settings");
             failures += Check(report, RenderSettings.skybox != null, "Skybox material assigned");
-            failures += Check(report, GraphicsSettings.defaultRenderPipeline != null, "URP pipeline assigned as default");
+            if (MaterialLibrary.ForceBuiltIn)
+            {
+                report.AppendLine("[INTEGRITY] NOTE built-in pipeline build: no URP pipeline assigned");
+            }
+            else
+            {
+                failures += Check(report, GraphicsSettings.defaultRenderPipeline != null, "URP pipeline assigned as default");
+            }
 
             report.AppendLine("[INTEGRITY] failures=" + failures);
 

@@ -242,6 +242,22 @@ namespace IronVeil.EditorTools
 
         private static Texture2D LoadTexture(string path)
         {
+            for (int attempt = 1; attempt <= 3; attempt++)
+            {
+                Texture2D direct = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                if (direct != null)
+                {
+                    return direct;
+                }
+
+                if (!File.Exists(path))
+                {
+                    break;
+                }
+
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            }
+
             Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
             if (texture != null)
             {
