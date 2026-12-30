@@ -54,5 +54,5 @@ if [ -d Assets/_Project/Art ]; then
 fi
 
 echo "asset fetch complete"
-find Assets/_Project/Art -type f | wc -l
-du -sh Assets/_Project/Art
+find art -type f | wc -l
+du -sh art
