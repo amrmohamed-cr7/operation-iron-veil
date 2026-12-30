@@ -64,6 +64,25 @@ namespace IronVeil.EditorTools
                 Debug.Log("[Build] scripting backend Mono2x, architectures ARMv7, minSdk " +
                           (int)PlayerSettings.Android.minSdkVersion);
 
+                // The Input System's build preprocessor dereferences InputSystem.settings, which is
+                // null when the package never produced its settings asset in this project. A
+                // temporary instance is enough for the build and avoids an NRE mid-preprocess.
+                if (UnityEngine.InputSystem.InputSystem.settings == null)
+                {
+                    UnityEngine.InputSystem.InputSystem.settings =
+                        ScriptableObject.CreateInstance<UnityEngine.InputSystem.InputSettings>();
+                    Debug.Log("[Build] created in-memory Input System settings");
+                }
+
+                // Initialise the player compilation pipeline for Android explicitly: without a
+                // target switch in this process, BuildPlayer throws "Must set an output directory
+                // through SetCompileScriptsOutputDirectory before compiling".
+                if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+                {
+                    Debug.Log("[Build] switching the active build target to Android");
+                    EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
+                }
+
                 BuildPlayerOptions options = new BuildPlayerOptions
                 {
                     scenes = new[] { SceneBuilder.ScenePath },
