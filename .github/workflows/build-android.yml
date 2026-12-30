@@ -67,10 +67,18 @@ jobs:
       - name: Configure project (input handler, URP, player settings)
         run: |
           EDITOR="$HOME/Unity/Hub/Editor/6000.0.64f1/Editor/Unity"
+          # URP asset creation loads shaders and materials, which fails without a graphics device.
+          # A virtual display gives the editor one; -nographics is dropped for that reason.
+          DISPLAY_WRAP=""
+          if command -v xvfb-run >/dev/null 2>&1; then
+            DISPLAY_WRAP="xvfb-run -a"
+          else
+            echo "xvfb-run not available; running without a display"
+          fi
           run_configure() {
             local log="$1"
             set +e
-            "$EDITOR" -batchmode -nographics -quit \
+            $DISPLAY_WRAP "$EDITOR" -batchmode -quit \
               -buildTarget Android \
               -projectPath "$GITHUB_WORKSPACE" \
               -executeMethod IronVeil.EditorTools.ProjectSetup.Configure \
@@ -96,8 +104,12 @@ jobs:
       - name: Build APK
         run: |
           EDITOR="$HOME/Unity/Hub/Editor/6000.0.64f1/Editor/Unity"
+          DISPLAY_WRAP=""
+          if command -v xvfb-run >/dev/null 2>&1; then
+            DISPLAY_WRAP="xvfb-run -a"
+          fi
           set +e
-          "$EDITOR" -batchmode -nographics -quit \
+          $DISPLAY_WRAP "$EDITOR" -batchmode -quit \
             -buildTarget Android \
             -projectPath "$GITHUB_WORKSPACE" \
             -executeMethod IronVeil.EditorTools.BuildScript.Build \
