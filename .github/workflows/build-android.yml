@@ -64,6 +64,24 @@ jobs:
           unity install 6000.0.64f1 -m android --accept-eula --non-interactive -y
           df -h /
 
+      # URP's own editor factory cannot build its assets in batchmode while the package
+      # resources are not importable, so the pipeline asset is seeded from the editor's
+      # Universal 3D template (shipped with the editor, matching this exact version).
+      - name: Seed URP assets from the editor template
+        run: |
+          EDITOR_DATA="$HOME/Unity/Hub/Editor/6000.0.64f1/Editor/Data"
+          TEMPLATE=$(ls "$EDITOR_DATA"/Resources/PackageManager/ProjectTemplates/*universal*3d*.tgz 2>/dev/null | head -1 || true)
+          if [ -z "$TEMPLATE" ]; then
+            echo "no Universal 3D template found; UrpSetup will try to create the assets"
+            exit 0
+          fi
+          echo "template: $TEMPLATE"
+          rm -rf /tmp/tpl && mkdir -p /tmp/tpl
+          tar xzf "$TEMPLATE" -C /tmp/tpl
+          mkdir -p Assets/_Project/Settings/URP
+          find /tmp/tpl -path '*/Settings/*' \( -name '*.asset' -o -name '*.asset.meta' \) -exec cp -v {} Assets/_Project/Settings/URP/ \;
+          ls -la Assets/_Project/Settings/URP/ || true
+
       - name: Configure project (input handler, URP, player settings)
         run: |
           EDITOR="$HOME/Unity/Hub/Editor/6000.0.64f1/Editor/Unity"
@@ -100,6 +118,29 @@ jobs:
           fi
           echo "=== first Configure attempt failed; retrying once on a warm asset database"
           run_configure /tmp/configure2.log
+
+      - name: Scene preview screenshot
+        if: always()
+        continue-on-error: true
+        run: |
+          if ! grep -q "\[Setup\] PASS" /tmp/configure.log 2>/dev/null && ! grep -q "\[Setup\] PASS" /tmp/configure2.log 2>/dev/null; then
+            echo "setup did not pass; skipping the preview so nothing misleading is published"
+            exit 0
+          fi
+          EDITOR="$HOME/Unity/Hub/Editor/6000.0.64f1/Editor/Unity"
+          DISPLAY_WRAP=""
+          if command -v xvfb-run >/dev/null 2>&1; then
+            DISPLAY_WRAP="xvfb-run -a"
+          fi
+          set +e
+          $DISPLAY_WRAP "$EDITOR" -batchmode -quit \
+            -buildTarget Android \
+            -projectPath "$GITHUB_WORKSPACE" \
+            -executeMethod IronVeil.EditorTools.ScenePreview.Capture \
+            -logFile - 2>&1 | tee /tmp/preview.log | tail -30
+          set -e
+          grep -nE "\[Preview\]|\[Scene\]" /tmp/preview.log | head -20 || true
+          ls -l Screenshots/ || true
 
       - name: Build APK
         run: |
@@ -153,6 +194,14 @@ jobs:
           path: build/iron-veil.apk
           if-no-files-found: warn
 
+      - name: Upload scene screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scene-preview
+          path: Screenshots/
+          if-no-files-found: ignore
+
       # The generated URP assets are plain YAML: if a run creates them, they can be committed
       # once and reused instead of being regenerated (and re-imported) on every build.
       - name: Upload generated URP settings
@@ -176,4 +225,5 @@ jobs:
             /tmp/configure2.log
             /tmp/build.log
             /tmp/selftest.log
+            /tmp/preview.log
           if-no-files-found: ignore

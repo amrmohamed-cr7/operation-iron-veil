@@ -31,6 +31,11 @@ namespace IronVeil.EditorTools
             UniversalRenderPipelineAsset pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelinePath);
             if (pipeline == null)
             {
+                pipeline = FindExistingPipeline();
+            }
+
+            if (pipeline == null)
+            {
                 // A standalone UniversalRendererData asset does not survive its first import in
                 // batchmode (URP's resource reload throws before the asset is registered), so the
                 // pipeline is created with its renderer data in memory and both are saved together.
@@ -138,6 +143,34 @@ namespace IronVeil.EditorTools
                 Debug.LogWarning("[URP] Embedded renderer creation failed: " + exception);
                 return null;
             }
+        }
+
+        /// <summary>
+        /// A pipeline asset seeded from the editor's Universal 3D template is preferred over one
+        /// created at runtime: URP cannot build its assets while the package resources are not
+        /// importable, which is what kept failing in batchmode.
+        /// </summary>
+        private static UniversalRenderPipelineAsset FindExistingPipeline()
+        {
+            try
+            {
+                foreach (string guid in AssetDatabase.FindAssets("t:UniversalRenderPipelineAsset"))
+                {
+                    string path = AssetDatabase.GUIDToAssetPath(guid);
+                    UniversalRenderPipelineAsset asset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(path);
+                    if (asset != null)
+                    {
+                        Debug.Log("[URP] Using existing pipeline asset: " + path);
+                        return asset;
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("[URP] Could not search for a pipeline asset: " + exception.Message);
+            }
+
+            return null;
         }
 
         /// <summary>Reads the first entry of URP's private renderer data list.</summary>
