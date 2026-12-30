@@ -21,6 +21,11 @@ namespace IronVeil.EditorTools
 
         public static UniversalRenderPipelineAsset Configure()
         {
+            // URP's editor postprocessors call UniversalRenderPipelineGlobalSettings.Ensure on every
+            // import and throw a NullReferenceException while that asset does not exist, which is
+            // what made the renderer asset fail to register. Create it before anything else.
+            EnsureGlobalSettings();
+
             EnsureFolder(SettingsFolder);
 
             UniversalRendererData rendererData = LoadOrCreateRenderer();
@@ -90,8 +95,13 @@ namespace IronVeil.EditorTools
                 {
                     rendererData = ScriptableObject.CreateInstance<UniversalRendererData>();
                     AssetDatabase.CreateAsset(rendererData, RendererPath);
-                    AssetDatabase.ImportAsset(RendererPath, ImportAssetOptions.ForceSynchronousImport);
-                    return AssetDatabase.LoadAssetAtPath<UniversalRendererData>(RendererPath);
+                    AssetDatabase.SaveAssets();
+                    LogAssetState("renderer", RendererPath, attempt);
+                    UniversalRendererData loaded = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(RendererPath);
+                    if (loaded != null)
+                    {
+                        return loaded;
+                    }
                 }
                 catch (Exception exception)
                 {
@@ -118,7 +128,8 @@ namespace IronVeil.EditorTools
                     if (created != null)
                     {
                         AssetDatabase.CreateAsset(created, PipelinePath);
-                        AssetDatabase.ImportAsset(PipelinePath, ImportAssetOptions.ForceSynchronousImport);
+                        AssetDatabase.SaveAssets();
+                        LogAssetState("pipeline", PipelinePath, attempt);
                         UniversalRenderPipelineAsset loaded = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelinePath);
                         if (loaded != null)
                         {
@@ -177,9 +188,29 @@ namespace IronVeil.EditorTools
             pipeline.useSRPBatcher = true;
         }
 
+        private static void LogAssetState(string label, string path, int attempt)
+        {
+            long size = 0;
+            try
+            {
+                if (File.Exists(path))
+                {
+                    size = new FileInfo(path).Length;
+                }
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("[URP] Could not stat " + path + ": " + exception.Message);
+            }
+
+            Debug.Log("[URP] " + label + " attempt " + attempt + ": onDisk=" + File.Exists(path) + " bytes=" + size +
+                      " guid=" + AssetDatabase.AssetPathToGUID(path) +
+                      " folderValid=" + AssetDatabase.IsValidFolder(SettingsFolder));
+        }
+
         /// <summary>
-        /// URP 17 keeps global settings in a separate asset. The creation entry point is looked up
-        /// defensively so a package without it only logs a warning.
+        /// UniversalRenderPipelineGlobalSettings.Ensure has different overloads across URP versions,
+        /// so the first public static overload is invoked with true for any bool parameter.
         /// </summary>
         private static void EnsureGlobalSettings()
         {
@@ -194,21 +225,39 @@ namespace IronVeil.EditorTools
                     return;
                 }
 
-                MethodInfo ensure = settingsType.GetMethod("Ensure", BindingFlags.Public | BindingFlags.Static);
-                if (ensure != null)
+                foreach (MethodInfo method in settingsType.GetMethods(BindingFlags.Public | BindingFlags.Static))
                 {
-                    ensure.Invoke(null, null);
-                    Debug.Log("[URP] Global settings ensured.");
+                    if (method.Name != "Ensure")
+                    {
+                        continue;
+                    }
+
+                    ParameterInfo[] parameters = method.GetParameters();
+                    object[] arguments = new object[parameters.Length];
+                    for (int i = 0; i < parameters.Length; i++)
+                    {
+                        arguments[i] = parameters[i].ParameterType == typeof(bool) ? (object)true : Type.Missing;
+                    }
+
+                    object result = method.Invoke(null, arguments);
+                    AssetDatabase.SaveAssets();
+                    Debug.Log("[URP] Global settings ensured with Ensure/" + parameters.Length + " -> " + result +
+                              " (asset: " + AssetDatabase.AssetPathToGUID(GlobalSettingsPath()) + ").");
+                    return;
                 }
-                else
-                {
-                    Debug.LogWarning("[URP] Global settings Ensure() was not found; Unity will create defaults on first render.");
-                }
+
+                Debug.LogWarning("[URP] UniversalRenderPipelineGlobalSettings.Ensure was not found.");
             }
             catch (Exception exception)
             {
                 Debug.LogWarning("[URP] Global settings could not be ensured: " + exception.Message);
             }
         }
+
+        private static string GlobalSettingsPath()
+        {
+            return "Assets/UniversalRenderPipelineGlobalSettings.asset";
+        }
+
     }
 }

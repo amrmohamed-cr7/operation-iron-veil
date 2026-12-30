@@ -141,6 +141,19 @@ jobs:
           path: build/iron-veil.apk
           if-no-files-found: warn
 
+      # The generated URP assets are plain YAML: if a run creates them, they can be committed
+      # once and reused instead of being regenerated (and re-imported) on every build.
+      - name: Upload generated URP settings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: urp-settings
+          path: |
+            Assets/_Project/Settings/**
+            Assets/UniversalRenderPipelineGlobalSettings.asset
+            Assets/UniversalRenderPipelineGlobalSettings.asset.meta
+          if-no-files-found: ignore
+
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
