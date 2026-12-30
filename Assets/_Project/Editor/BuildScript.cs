@@ -16,41 +16,12 @@ namespace IronVeil.EditorTools
     {
         public const string ApkOutputPath = "build/iron-veil.apk";
 
-        private static bool _waiting;
-        private static DateTime _waitStartedUtc;
-
         public static void Build()
         {
-            // -executeMethod runs during the project's first import, where AssetDatabase returns
-            // null for assets that are still importing (textures, prefabs). A single delayCall is
-            // not enough: the import queue can still be running. Wait until the editor is idle.
-            _waitStartedUtc = DateTime.UtcNow;
-            _waiting = true;
-            EditorApplication.update += WaitForIdle;
-        }
-
-        private static void WaitForIdle()
-        {
-            bool busy = EditorApplication.isCompiling || EditorApplication.isUpdating;
-            bool timedOut = (DateTime.UtcNow - _waitStartedUtc).TotalMinutes > 20.0;
-            if (busy && !timedOut)
-            {
-                return;
-            }
-
-            EditorApplication.update -= WaitForIdle;
-            if (!_waiting)
-            {
-                return;
-            }
-
-            _waiting = false;
-            if (busy)
-            {
-                Debug.LogWarning("[Build] editor still importing after 20 minutes; building anyway.");
-            }
-
-            RunBuild();
+            // -executeMethod runs while the project is still importing. Working or exiting during
+            // that import leaves the artifact database unusable for every later process, so wait
+            // until a real asset can be loaded before touching anything.
+            EditorReadiness.WhenAssetReady(RunBuild, EditorReadiness.ProbeAssetPath, 12.0, "Build");
         }
 
         private static void RunBuild()

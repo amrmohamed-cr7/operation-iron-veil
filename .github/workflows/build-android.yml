@@ -70,6 +70,10 @@ jobs:
           echo "--- sizes"
           du -sh Assets/_Project/Art || true
           find Assets/_Project/Art -name '*.meta' | wc -l
+          # Archive members keep their 2025 timestamps; give Unity a current mtime so its artifact
+          # version check cannot reject them as stale.
+          find Assets/_Project/Art -type f -exec touch {} +
+          echo "--- timestamps normalised"
 
       - name: Install Unity 6000.0.64f1 with Android support
         run: |
@@ -178,6 +182,8 @@ jobs:
 
       - name: Build APK
         run: |
+          pkill -9 -f 'Unity/Hub/Editor' || true
+          sleep 2
           rm -rf Library Temp
           EDITOR="$HOME/Unity/Hub/Editor/6000.0.64f1/Editor/Unity"
           DISPLAY_WRAP=""
