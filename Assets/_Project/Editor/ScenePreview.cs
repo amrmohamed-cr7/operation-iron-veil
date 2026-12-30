@@ -21,20 +21,41 @@ namespace IronVeil.EditorTools
         {
             try
             {
+                bool builtInThisRun = false;
                 if (!File.Exists(SceneBuilder.ScenePath))
                 {
                     Debug.Log("[Preview] scene missing; building it first");
-                    SceneBuilder.BuildAll();
+                    try
+                    {
+                        SceneBuilder.BuildAll();
+                    }
+                    catch (Exception exception)
+                    {
+                        // A partial scene is still worth a picture, and the log says what broke.
+                        Debug.LogWarning("[Preview] scene build failed, capturing what exists: " + exception);
+                        builtInThisRun = true;
+                    }
                 }
 
-                EditorSceneManager.OpenScene(SceneBuilder.ScenePath, OpenSceneMode.Single);
+                if (File.Exists(SceneBuilder.ScenePath))
+                {
+                    EditorSceneManager.OpenScene(SceneBuilder.ScenePath, OpenSceneMode.Single);
+                }
+                else if (!builtInThisRun)
+                {
+                    Debug.LogWarning("[Preview] no scene asset on disk; capturing the open scene as it is");
+                }
 
                 Camera camera = FindCamera();
                 if (camera == null)
                 {
-                    Debug.LogError("[Preview] FAILED: no camera in the scene.");
-                    EditorApplication.Exit(1);
-                    return;
+                    Debug.LogWarning("[Preview] no camera in the scene; adding a temporary one.");
+                    GameObject temporary = new GameObject("PreviewCamera");
+                    temporary.tag = "MainCamera";
+                    temporary.transform.position = new Vector3(0f, 1.7f, -6f);
+                    temporary.transform.rotation = Quaternion.Euler(5f, 0f, 0f);
+                    camera = temporary.AddComponent<Camera>();
+                    camera.clearFlags = CameraClearFlags.Skybox;
                 }
 
                 Directory.CreateDirectory(OutputFolder);

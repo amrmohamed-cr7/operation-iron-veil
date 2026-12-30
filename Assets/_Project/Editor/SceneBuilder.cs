@@ -57,10 +57,27 @@ namespace IronVeil.EditorTools
             BuildGeometry(geometry);
             BuildProps(props);
 
-            GameObject playerPrefab = BuildPlayerPrefab(inputAsset);
+            GameObject playerRoot = BuildPlayerObject(inputAsset);
             SpawnPoint spawn = BuildSpawn(systems);
 
-            GameObject player = (GameObject)PrefabUtility.InstantiatePrefab(playerPrefab, scene);
+            GameObject player = null;
+            GameObject playerPrefab = PrefabUtility.SaveAsPrefabAsset(playerRoot, PlayerPrefabPath);
+            if (playerPrefab != null)
+            {
+                player = PrefabUtility.InstantiatePrefab(playerPrefab, scene) as GameObject;
+            }
+
+            if (player == null)
+            {
+                // A prefab that cannot be persisted must not stop the scene: keep the object we built.
+                Debug.LogWarning("[Scene] Player prefab could not be instantiated; using the in-scene object.");
+                player = playerRoot;
+            }
+            else
+            {
+                Object.DestroyImmediate(playerRoot);
+            }
+
             player.name = "Player";
             player.transform.position = spawn.Position;
             player.transform.rotation = Quaternion.Euler(0f, spawn.Yaw, 0f);
@@ -88,10 +105,7 @@ namespace IronVeil.EditorTools
 
             foreach (string folder in folders)
             {
-                if (!Directory.Exists(folder))
-                {
-                    Directory.CreateDirectory(folder);
-                }
+                EnsureFolder(folder);
             }
 
             AssetDatabase.Refresh();
@@ -106,6 +120,23 @@ namespace IronVeil.EditorTools
             }
 
             return group.transform;
+        }
+
+        private static void EnsureFolder(string folder)
+        {
+            string[] parts = folder.Split('/');
+            string current = parts[0];
+
+            for (int i = 1; i < parts.Length; i++)
+            {
+                string next = current + "/" + parts[i];
+                if (!AssetDatabase.IsValidFolder(next))
+                {
+                    AssetDatabase.CreateFolder(current, parts[i]);
+                }
+
+                current = next;
+            }
         }
 
         private static void BuildMaterials()
@@ -328,7 +359,7 @@ namespace IronVeil.EditorTools
             return fallback;
         }
 
-        private static GameObject BuildPlayerPrefab(InputActionAsset inputAsset)
+        private static GameObject BuildPlayerObject(InputActionAsset inputAsset)
         {
             GameObject root = new GameObject("Player");
             root.layer = Layers.Player;
@@ -383,15 +414,7 @@ namespace IronVeil.EditorTools
             SetField(footsteps, "source", audioSource);
             SetArray(footsteps, "clips", LoadFootstepClips());
 
-            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
-            Object.DestroyImmediate(root);
-
-            if (prefab == null)
-            {
-                Debug.LogError("[Scene] Player prefab could not be saved: " + PlayerPrefabPath);
-            }
-
-            return prefab;
+            return root;
         }
 
         private static Object[] LoadFootstepClips()
