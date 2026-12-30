@@ -30,7 +30,8 @@ namespace IronVeil.EditorTools
             get { return Environment.GetEnvironmentVariable("IRONVEIL_SKIP_ART") == "1"; }
         }
 
-        public static void WhenAssetReady(Action action, string probePath, double timeoutMinutes, string label)
+        public static void WhenAssetReady(Action action, string probePath, double timeoutMinutes, string label,
+            bool probeIsArt = true)
         {
             DateTime started = DateTime.UtcNow;
             DateTime? idleSince = null;
@@ -74,7 +75,7 @@ namespace IronVeil.EditorTools
                 for (int attempt = 0; attempt < 12; attempt++)
                 {
                     AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-                    assetReady = SkipArtProbe
+                    assetReady = !probeIsArt || SkipArtProbe
                         ? AssetDatabase.LoadAssetAtPath<MonoScript>(ProbeScriptPath) != null
                         : AssetDatabase.LoadAssetAtPath<Texture2D>(probePath) != null;
                     if (assetReady || timedOut)

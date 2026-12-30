@@ -20,7 +20,7 @@ jobs:
       # The downloaded CC0 art stays in the repo and keeps being fetched, but the milestone 1
       # APK must not wait on its import: the editor's asset import in this runner never finishes,
       # so the build would otherwise sit on a probe that cannot succeed. Set to 0 to re-enable.
-      IRONVEIL_SKIP_ART: "1"
+      IRONVEIL_SKIP_ART: "0"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -157,6 +157,26 @@ jobs:
           fi
           echo "=== first Configure attempt failed; retrying once on a warm asset database"
           run_configure /tmp/configure2.log
+
+      - name: Art import probe (one texture, measured)
+        if: env.IRONVEIL_SKIP_ART != '1'
+        continue-on-error: true
+        run: |
+          EDITOR="$HOME/Unity/Hub/Editor/6000.0.64f1/Editor/Unity"
+          DISPLAY_WRAP=""
+          if command -v xvfb-run >/dev/null 2>&1; then
+            DISPLAY_WRAP="xvfb-run -a"
+          fi
+          set +e
+          timeout -k 30 900 $DISPLAY_WRAP "$EDITOR" -batchmode \
+            -buildTarget Android \
+            -projectPath "$GITHUB_WORKSPACE" \
+            -executeMethod IronVeil.EditorTools.ArtImportProbe.Run \
+            -logFile /tmp/probe.log
+          echo "probe exit: $?"
+          set -e
+          echo "--- probe measurements"
+          grep -aE "\[Probe\]|infinite import|Import Error" /tmp/probe.log | head -30 || true
 
       - name: Report art asset types
         run: |
