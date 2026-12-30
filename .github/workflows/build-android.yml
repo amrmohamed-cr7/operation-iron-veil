@@ -158,26 +158,6 @@ jobs:
           echo "=== first Configure attempt failed; retrying once on a warm asset database"
           run_configure /tmp/configure2.log
 
-      - name: Art import probe (one texture, measured)
-        if: env.IRONVEIL_SKIP_ART != '1'
-        continue-on-error: true
-        run: |
-          EDITOR="$HOME/Unity/Hub/Editor/6000.0.64f1/Editor/Unity"
-          DISPLAY_WRAP=""
-          if command -v xvfb-run >/dev/null 2>&1; then
-            DISPLAY_WRAP="xvfb-run -a"
-          fi
-          set +e
-          timeout -k 30 900 $DISPLAY_WRAP "$EDITOR" -batchmode \
-            -buildTarget Android \
-            -projectPath "$GITHUB_WORKSPACE" \
-            -executeMethod IronVeil.EditorTools.ArtImportProbe.Run \
-            -logFile /tmp/probe.log
-          echo "probe exit: $?"
-          set -e
-          echo "--- probe measurements"
-          grep -aE "\[Probe\]|infinite import|Import Error" /tmp/probe.log | head -30 || true
-
       - name: Report art asset types
         run: |
           EDITOR="$HOME/Unity/Hub/Editor/6000.0.64f1/Editor/Unity"
