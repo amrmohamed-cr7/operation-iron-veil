@@ -118,10 +118,10 @@ namespace IronVeil.EditorTools
             PlayerSettings.Android.forceInternetPermission = false;
             PlayerSettings.Android.forceSDCardPermission = false;
 
-            // Mono cannot target ARM64, and ARM64-only phones cannot install an ARMv7-only
-            // APK, so IL2CPP + ARM64 is the only combination that is both valid and installable.
-            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
-            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            // Branch hyp-mono: Mono + ARMv7 builds in a few minutes instead of an hour of IL2CPP,
+            // which matters while iterating. It installs on any phone that still supports 32-bit.
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.Mono2x);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7;
 
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
             PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
@@ -129,7 +129,7 @@ namespace IronVeil.EditorTools
             PlayerSettings.colorSpace = ColorSpace.Linear;
 
 
-            Debug.Log("[Setup] Player settings: package=" + PackageId + " landscape, minSdk=23, ARM64, IL2CPP, GLES3, Linear.");
+            Debug.Log("[Setup] Player settings: package=" + PackageId + " landscape, minSdk=23, ARMv7, Mono, GLES3, Linear.");
         }
 
         /// <summary>
