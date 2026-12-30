@@ -91,15 +91,25 @@ namespace IronVeil.EditorTools
         /// <summary>Set when the project runs on the built-in pipeline, so materials use Standard.</summary>
         public static bool ForceBuiltIn;
 
+        /// <summary>
+        /// Preview-only mode: build the materials and textures in memory and never write an asset.
+        /// Writing assets from the preview process makes the runner's broken importer re-import
+        /// them, which is what hangs the editor and paints objects magenta.
+        /// </summary>
+        public static bool Transient;
+
         public static Material AmbientCg(string textureSetId, string materialName, float smoothness, float metallic, Vector2 tiling)
         {
-            Directory.CreateDirectory(MaterialRoot);
             string assetPath = MaterialRoot + "/" + materialName + ".mat";
 
-            Material existing = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
-            if (existing != null)
+            if (!Transient)
             {
-                return existing;
+                Directory.CreateDirectory(MaterialRoot);
+                Material existing = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
+                if (existing != null)
+                {
+                    return existing;
+                }
             }
 
             string folder = TextureRoot + "/" + textureSetId;
@@ -107,7 +117,11 @@ namespace IronVeil.EditorTools
             Texture2D normalMap = LoadTexture(folder + "/" + textureSetId + "_2K-JPG_NormalGL.jpg");
 
             Material material = CreateLit(materialName, baseMap, normalMap, smoothness, metallic, tiling);
-            AssetDatabase.CreateAsset(material, assetPath);
+            if (!Transient)
+            {
+                AssetDatabase.CreateAsset(material, assetPath);
+            }
+
             return material;
         }
 
@@ -162,13 +176,16 @@ namespace IronVeil.EditorTools
         public static Material ModelFallbackMaterial(string modelId, float smoothness, float metallic)
         {
             string assetPath = MaterialRoot + "/M_" + modelId + ".mat";
-            Material existing = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
-            if (existing != null)
+            if (!Transient)
             {
-                return existing;
-            }
+                Material existing = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
+                if (existing != null)
+                {
+                    return existing;
+                }
 
-            Directory.CreateDirectory(MaterialRoot);
+                Directory.CreateDirectory(MaterialRoot);
+            }
             Texture2D baseMap = null;
             string folder = ModelRoot + "/" + modelId;
             if (Directory.Exists(folder))
@@ -181,7 +198,11 @@ namespace IronVeil.EditorTools
             }
 
             Material material = CreateLit("M_" + modelId, baseMap, null, smoothness, metallic, Vector2.one);
-            AssetDatabase.CreateAsset(material, assetPath);
+            if (!Transient)
+            {
+                AssetDatabase.CreateAsset(material, assetPath);
+            }
+
             return material;
         }
 
@@ -276,10 +297,13 @@ namespace IronVeil.EditorTools
 
             string fileName = Path.GetFileNameWithoutExtension(path);
             string generated = GeneratedRoot + "/" + fileName + ".asset";
-            Texture2D existing = AssetDatabase.LoadAssetAtPath<Texture2D>(generated);
-            if (existing != null)
+            if (!Transient)
             {
-                return existing;
+                Texture2D existing = AssetDatabase.LoadAssetAtPath<Texture2D>(generated);
+                if (existing != null)
+                {
+                    return existing;
+                }
             }
 
             if (!File.Exists(path))
@@ -310,8 +334,12 @@ namespace IronVeil.EditorTools
                 Debug.LogWarning("[Art] Compression skipped for " + fileName + ": " + exception.Message);
             }
 
-            Directory.CreateDirectory(GeneratedRoot);
-            AssetDatabase.CreateAsset(texture, generated);
+            if (!Transient)
+            {
+                Directory.CreateDirectory(GeneratedRoot);
+                AssetDatabase.CreateAsset(texture, generated);
+            }
+
             Debug.Log("[Art] decoded " + path + " -> " + generated + " (" + texture.width + "x" + texture.height + ")");
             return texture;
         }

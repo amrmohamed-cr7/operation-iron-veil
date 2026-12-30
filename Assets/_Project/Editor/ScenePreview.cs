@@ -52,6 +52,9 @@ namespace IronVeil.EditorTools
                     Debug.LogWarning("[Preview] no scene asset on disk; capturing the open scene as it is");
                 }
 
+                // Only after the scene is on disk: a scene saved with in-memory materials would
+                // lose its references, and the APK build reuses that scene.
+                MaterialLibrary.Transient = true;
                 RepairBrokenMaterials();
 
                 Camera camera = FindCamera();
