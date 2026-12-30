@@ -211,6 +211,11 @@ jobs:
         run: |
           pkill -9 -f 'Unity/Hub/Editor' || true
           sleep 2
+          # A BuildProfileContext written by an earlier editor process is what BuildPlayer tries
+          # to load here ("BuildProfileContext asset exists but could not be loaded" -> NRE and a
+          # crash in PrepareForBuild). Start the build with no stale profile.
+          rm -rf "ProjectSettings/BuildProfiles" "Assets/Build Profiles" "Assets/BuildProfiles"
+          ls ProjectSettings/ || true
           # Library is deliberately kept: a cold Library means the build process spends its
           # -executeMethod call inside the project's first import, where the player build cannot
           # run ("Calls to AssetDatabase... are restricted during importing").
