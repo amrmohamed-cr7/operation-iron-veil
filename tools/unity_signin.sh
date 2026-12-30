@@ -11,7 +11,7 @@ set -uo pipefail
 ATTEMPTS="${1:-3}"
 
 echo "== current auth state"
-unity auth status --format json 2>&1 | head -8 || true
+timeout 30 unity auth status --format json 2>&1 | head -8 || echo "auth status unavailable"
 
 for attempt in $(seq 1 "$ATTEMPTS"); do
   echo "== sign-in attempt $attempt"
@@ -44,9 +44,9 @@ for attempt in $(seq 1 "$ATTEMPTS"); do
   echo "--- login.log"
   cat /tmp/login.log || true
   echo "--- auth state after attempt $attempt"
-  unity auth status --format json 2>&1 | head -8 || true
+  timeout 30 unity auth status --format json 2>&1 | head -8 || echo "auth status unavailable"
 
-  if unity auth status 2>/dev/null | grep -qi "signed in as"; then
+  if timeout 30 unity auth status 2>/dev/null | grep -qi "signed in as"; then
     echo "SIGNED IN on attempt $attempt"
     exit 0
   fi
