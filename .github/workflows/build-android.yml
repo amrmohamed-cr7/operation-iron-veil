@@ -146,6 +146,14 @@ jobs:
           # fail loudly: a silent empty screenshot is worse than a red step
           test -f Screenshots/preview.png
 
+      - name: Upload scene screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scene-preview
+          path: Screenshots/
+          if-no-files-found: ignore
+
       - name: Build APK
         run: |
           EDITOR="$HOME/Unity/Hub/Editor/6000.0.64f1/Editor/Unity"
@@ -197,14 +205,6 @@ jobs:
           name: iron-veil-apk
           path: build/iron-veil.apk
           if-no-files-found: warn
-
-      - name: Upload scene screenshot
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: scene-preview
-          path: Screenshots/
-          if-no-files-found: ignore
 
       # The generated URP assets are plain YAML: if a run creates them, they can be committed
       # once and reused instead of being regenerated (and re-imported) on every build.
