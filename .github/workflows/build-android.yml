@@ -46,7 +46,7 @@ jobs:
           LICENSE_STATE=$(cat /tmp/license_state.txt 2>/dev/null || true)
           echo "$LICENSE_STATE"
           if echo "$LICENSE_STATE" | grep -qi "none active"; then
-            bash tools/unity_signin.sh 2
+            bash tools/unity_signin.sh 3
             timeout 240 unity license activate --personal --accept-eula --non-interactive
           else
             echo "licence already active"

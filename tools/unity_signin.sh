@@ -28,7 +28,17 @@ for attempt in $(seq 1 "$ATTEMPTS"); do
       url=$(grep -o 'https://services.api.unity.com/app-linking[^ ]*' /tmp/login.log | head -1)
       if [ -n "$url" ]; then
         echo "sign-in url: $url"
-        gh issue comment 1 --repo "$GITHUB_REPOSITORY" --body "$url" || true
+        # The approval link is useless unless it reaches the agent, so try gh and then the
+        # REST API directly: a silently failed comment costs a whole five-minute sign-in window.
+        if ! gh issue comment 1 --repo "$GITHUB_REPOSITORY" --body "$url" 2>/tmp/gh_err.txt; then
+          echo "gh comment failed: $(cat /tmp/gh_err.txt 2>/dev/null)"
+          curl -sS -X POST \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/issues/1/comments" \
+            -d "{\"body\":\"$url\"}" | head -c 400
+          echo
+        fi
         posted=1
       fi
     fi
