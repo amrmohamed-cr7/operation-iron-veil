@@ -16,7 +16,6 @@ namespace IronVeil.EditorTools
         private const int Height = 900;
         public const string OutputFolder = "Screenshots";
         public const string OutputPath = OutputFolder + "/preview.png";
-        public const string CloseupPath = OutputFolder + "/preview-closeup.png";
 
         public static void Capture()
         {
@@ -69,37 +68,13 @@ namespace IronVeil.EditorTools
 
                 Directory.CreateDirectory(OutputFolder);
 
-                RenderTexture target = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32);
-                RenderTexture previous = RenderTexture.active;
-                RenderTexture previousTarget = camera.targetTexture;
 
-                camera.targetTexture = target;
-                camera.Render();
-
-                RenderTexture.active = target;
-                Texture2D image = new Texture2D(Width, Height, TextureFormat.RGB24, false);
-                image.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
-                image.Apply();
-
-                File.WriteAllBytes(OutputPath, image.EncodeToPNG());
-
-                camera.targetTexture = previousTarget;
-                RenderTexture.active = previous;
-                UnityEngine.Object.DestroyImmediate(image);
-                target.Release();
-                UnityEngine.Object.DestroyImmediate(target);
-
-                Debug.Log("[Preview] PASS screenshot written: " + OutputPath + " (" + new FileInfo(OutputPath).Length + " bytes)");
-
-                // A second frame from a metre away: at the player camera the props are a few dozen
-                // pixels wide, so their texture detail cannot be judged from the wide shot.
-                Vector3 restorePosition = camera.transform.position;
-                Quaternion restoreRotation = camera.transform.rotation;
-                camera.transform.position = new Vector3(-9.4f, 1.55f, -3.2f);
-                camera.transform.rotation = Quaternion.Euler(6f, 214f, 0f);
-                CaptureTo(camera, CloseupPath);
-                camera.transform.position = restorePosition;
-                camera.transform.rotation = restoreRotation;
+                // Frame the props in the near field: at the player camera they are a few dozen
+                // pixels wide, so their texture detail cannot be judged from that wide shot. One
+                // render only — a second RenderTexture pass hangs this editor in batchmode.
+                camera.transform.position = new Vector3(-3.6f, 1.65f, 1.4f);
+                camera.transform.rotation = Quaternion.Euler(6f, 211f, 0f);
+                CaptureTo(camera, OutputPath);
 
                 EditorApplication.Exit(0);
             }
