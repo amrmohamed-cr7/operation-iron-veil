@@ -28,26 +28,38 @@ namespace IronVeil.EditorTools
 
             EnsureFolder(SettingsFolder);
 
-            UniversalRendererData rendererData = LoadOrCreateRenderer();
-            if (rendererData == null)
-            {
-                throw new InvalidOperationException("[URP] Renderer data could not be created at " + RendererPath + ".");
-            }
-
             UniversalRenderPipelineAsset pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelinePath);
             if (pipeline == null)
             {
-                pipeline = CreatePipelineWithRetry(rendererData);
-                if (pipeline == null)
+                // A standalone UniversalRendererData asset does not survive its first import in
+                // batchmode (URP's resource reload throws before the asset is registered), so the
+                // pipeline is created with its renderer data in memory and both are saved together.
+                pipeline = CreatePipelineWithEmbeddedRenderer();
+            }
+
+            if (pipeline == null)
+            {
+                UniversalRendererData rendererData = LoadOrCreateRenderer();
+                if (rendererData == null)
                 {
-                    throw new InvalidOperationException(
-                        "[URP] Pipeline asset could not be created at " + PipelinePath + ".");
+                    throw new InvalidOperationException("[URP] Renderer data could not be created at " + RendererPath + ".");
                 }
+
+                pipeline = CreatePipelineWithRetry(rendererData);
+            }
+
+            if (pipeline == null)
+            {
+                throw new InvalidOperationException("[URP] Pipeline asset could not be created at " + PipelinePath + ".");
             }
 
             ApplyMobileDefaults(pipeline);
             EditorUtility.SetDirty(pipeline);
-            EditorUtility.SetDirty(rendererData);
+            ScriptableRendererData renderer = FirstRendererData(pipeline);
+            if (renderer != null)
+            {
+                EditorUtility.SetDirty(renderer);
+            }
 
             GraphicsSettings.defaultRenderPipeline = pipeline;
             QualitySettings.renderPipeline = pipeline;
@@ -57,6 +69,96 @@ namespace IronVeil.EditorTools
             Debug.Log("[URP] Pipeline asset ready: " + PipelinePath + " (HDR off, MSAA 2x, render scale 1, shadow distance " +
                       pipeline.shadowDistance + ").");
             return pipeline;
+        }
+
+        /// <summary>
+        /// Creates the pipeline asset with a renderer data that lives inside it. URP's factory takes
+        /// an optional renderer data; passing null makes it build one in memory, which avoids the
+        /// separate asset import that never registers in batchmode.
+        /// </summary>
+        private static UniversalRenderPipelineAsset CreatePipelineWithEmbeddedRenderer()
+        {
+            try
+            {
+                MethodInfo factory = null;
+                foreach (MethodInfo candidate in typeof(UniversalRenderPipelineAsset).GetMethods(
+                             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static))
+                {
+                    if (candidate.Name != "Create")
+                    {
+                        continue;
+                    }
+
+                    ParameterInfo[] parameters = candidate.GetParameters();
+                    if (parameters.Length == 1 && typeof(ScriptableRendererData).IsAssignableFrom(parameters[0].ParameterType))
+                    {
+                        factory = candidate;
+                        break;
+                    }
+                }
+
+                if (factory == null)
+                {
+                    Debug.LogWarning("[URP] UniversalRenderPipelineAsset.Create(ScriptableRendererData) was not found.");
+                    return null;
+                }
+
+                UniversalRenderPipelineAsset pipeline =
+                    factory.Invoke(null, new object[] { null }) as UniversalRenderPipelineAsset;
+
+                if (pipeline == null)
+                {
+                    Debug.LogWarning("[URP] UniversalRenderPipelineAsset.Create(null) returned null.");
+                    return null;
+                }
+
+                AssetDatabase.CreateAsset(pipeline, PipelinePath);
+
+                ScriptableRendererData rendererData = FirstRendererData(pipeline);
+                if (rendererData != null && !AssetDatabase.Contains(rendererData))
+                {
+                    rendererData.name = "IronVeil_Renderer";
+                    AssetDatabase.AddObjectToAsset(rendererData, pipeline);
+                    Debug.Log("[URP] Renderer data embedded in the pipeline asset.");
+                }
+
+                AssetDatabase.SaveAssets();
+                LogAssetState("pipeline", PipelinePath, 1);
+
+                UniversalRenderPipelineAsset loaded = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelinePath);
+                if (loaded == null)
+                {
+                    Debug.LogWarning("[URP] Pipeline asset was written but did not load back.");
+                }
+
+                return loaded;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("[URP] Embedded renderer creation failed: " + exception);
+                return null;
+            }
+        }
+
+        /// <summary>Reads the first entry of URP's private renderer data list.</summary>
+        private static ScriptableRendererData FirstRendererData(UniversalRenderPipelineAsset pipeline)
+        {
+            try
+            {
+                FieldInfo field = typeof(UniversalRenderPipelineAsset).GetField(
+                    "m_RendererDataList", BindingFlags.NonPublic | BindingFlags.Instance);
+
+                ScriptableRendererData[] list = field != null
+                    ? field.GetValue(pipeline) as ScriptableRendererData[]
+                    : null;
+
+                return list != null && list.Length > 0 ? list[0] : null;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("[URP] Could not read the renderer data list: " + exception.Message);
+                return null;
+            }
         }
 
         /// <summary>
