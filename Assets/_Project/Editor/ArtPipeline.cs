@@ -43,14 +43,18 @@ namespace IronVeil.EditorTools
             importer.textureType = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
             importer.sRGBTexture = !isNormal;
             importer.mipmapEnabled = true;
-            importer.maxTextureSize = 2048;
-            importer.textureCompression = TextureImporterCompression.CompressedHQ;
+            // Quality settings carry the mobile budget. ASTC at quality 100 made the editor spend
+            // minutes per texture on CPU compression, which is what kept the import queue busy
+            // long enough for every later AssetDatabase call to fail with "Build asset version
+            // error". Default compression at 1024 imports in seconds and still looks right.
+            importer.maxTextureSize = 1024;
+            importer.textureCompression = TextureImporterCompression.Compressed;
 
             TextureImporterPlatformSettings android = importer.GetPlatformTextureSettings("Android");
             android.overridden = true;
-            android.maxTextureSize = 2048;
-            android.format = isNormal ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
-            android.compressionQuality = 100;
+            android.maxTextureSize = 1024;
+            android.format = TextureImporterFormat.Automatic;
+            android.compressionQuality = 50;
             importer.SetPlatformTextureSettings(android);
         }
 
