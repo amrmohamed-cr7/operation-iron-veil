@@ -58,6 +58,19 @@ jobs:
       - name: Fetch CC0 art (pinned manifest)
         run: bash tools/fetch_assets.sh
 
+      - name: Art inventory (diagnostic)
+        run: |
+          echo "--- jpg count"
+          find Assets/_Project/Art -name '*.jpg' | wc -l
+          echo "--- texture folders"
+          ls -la Assets/_Project/Art/Textures/ || true
+          ls -la Assets/_Project/Art/Textures/Ground054/ || true
+          echo "--- first bytes of one texture"
+          od -c -N8 Assets/_Project/Art/Textures/Ground054/Ground054_2K-JPG_Color.jpg || true
+          echo "--- sizes"
+          du -sh Assets/_Project/Art || true
+          find Assets/_Project/Art -name '*.meta' | wc -l
+
       - name: Install Unity 6000.0.64f1 with Android support
         run: |
           command -v unity || { echo "unity CLI missing from PATH"; exit 1; }

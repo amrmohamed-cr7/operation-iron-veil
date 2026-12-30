@@ -8,6 +8,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
+using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.UI;
 
@@ -39,7 +40,9 @@ namespace IronVeil.EditorTools
             failures += Check(report, motor != null, "Player has PlayerMotor");
             failures += Check(report, controller != null, "Player has CharacterController");
             failures += Check(report, reader != null, "Player has PlayerInputReader");
-            failures += Check(report, ReferenceAssigned(reader, "actionsAsset"), "PlayerInputReader.actionsAsset assigned");
+            bool actionsAssigned = ReferenceAssigned(reader, "actionsAsset") ||
+                                   Resources.Load<InputActionAsset>("IronVeilInput") != null;
+            failures += Check(report, actionsAssigned, "PlayerInputReader.actionsAsset assigned (or a Resources copy exists)");
             failures += Check(report, ReferenceAssigned(motor, "input"), "PlayerMotor.input assigned");
             failures += Check(report, ReferenceAssigned(look, "pitchRoot"), "PlayerLook.pitchRoot assigned");
             failures += Check(report, ReferenceAssigned(rig, "pivot"), "PlayerCameraRig.pivot assigned");

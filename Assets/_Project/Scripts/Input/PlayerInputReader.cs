@@ -137,6 +137,14 @@ namespace IronVeil.Input
 
             if (actionsAsset == null)
             {
+                // The serialized reference is the normal path; this keeps input working when the
+                // editor could not import the authored .inputactions asset and the build fell back
+                // to the generated copy under Resources.
+                actionsAsset = Resources.Load<InputActionAsset>("IronVeilInput");
+            }
+
+            if (actionsAsset == null)
+            {
                 if (!_missingAssetLogged)
                 {
                     _missingAssetLogged = true;

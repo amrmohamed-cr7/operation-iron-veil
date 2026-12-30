@@ -16,7 +16,7 @@ namespace IronVeil.EditorTools
         public const string AssetPath = "Assets/_Project/Settings/IronVeilInput.inputactions";
 
         /// <summary>Fallback asset built from the same JSON when the importer is unavailable.</summary>
-        public const string GeneratedPath = "Assets/_Project/Settings/IronVeilInput.asset";
+        public const string GeneratedPath = "Assets/Resources/IronVeilInput.asset";
 
         public static InputActionAsset EnsureInputAsset()
         {
@@ -83,6 +83,7 @@ namespace IronVeil.EditorTools
             }
 
             asset.name = "IronVeilInput";
+            Directory.CreateDirectory("Assets/Resources");
             // CreateAsset registers the object as the asset's main object, so it is returned
             // directly: no re-import and no reload, both of which re-enter the import queue.
             AssetDatabase.CreateAsset(asset, GeneratedPath);
