@@ -119,8 +119,10 @@ namespace IronVeil.EditorTools
                     continue;
                 }
 
-                string modelId = renderer.gameObject.name.Split('_')[0];
-                Material replacement = MaterialLibrary.ModelFallbackMaterial(modelId, 0.3f, 0.3f);
+                string modelId = SceneBuilder.ModelIdFor(renderer.gameObject.name);
+                Material replacement = modelId != null
+                    ? MaterialLibrary.ModelFallbackMaterial(modelId, 0.3f, 0.3f)
+                    : MaterialLibrary.AmbientCg("Metal032", "M_PreviewFallback", 0.35f, 0.2f, Vector2.one);
                 if (replacement == null)
                 {
                     continue;

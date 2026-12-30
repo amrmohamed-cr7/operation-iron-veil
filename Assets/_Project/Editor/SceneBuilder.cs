@@ -275,6 +275,42 @@ namespace IronVeil.EditorTools
             Place(root, "wooden_crate_02", new Vector3(14f, 2.5f, 14f), 0f, 1f, 0.2f, 0.05f);
         }
 
+        /// <summary>Every prop id, longest first, so a name like old_military_crate_-8_-6 resolves.</summary>
+        public static readonly string[] PropModels =
+        {
+            "modular_industrial_pipes_01",
+            "modular_chainlink_fence",
+            "concrete_road_barrier",
+            "water_manhole_cover",
+            "old_military_crate",
+            "street_lamp_01",
+            "metal_trash_can",
+            "wooden_crate_02",
+            "security_light",
+            "flood_lights",
+            "barrel_03",
+            "old_tyre"
+        };
+
+        /// <summary>Maps a placed prop's object name back to the model id it was built from.</summary>
+        public static string ModelIdFor(string objectName)
+        {
+            if (string.IsNullOrEmpty(objectName))
+            {
+                return null;
+            }
+
+            foreach (string modelId in PropModels)
+            {
+                if (objectName.StartsWith(modelId + "_", System.StringComparison.Ordinal))
+                {
+                    return modelId;
+                }
+            }
+
+            return null;
+        }
+
         private struct PropShape
         {
             public PrimitiveType Type;
