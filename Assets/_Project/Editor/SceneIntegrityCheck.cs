@@ -82,7 +82,9 @@ namespace IronVeil.EditorTools
 
             failures += Check(report, renderers > 0, "Scene has renderers (" + renderers + " material slots)");
             // The built-in pipeline fallback is a deliberate, temporary state: report it, do not block.
-            if (MaterialLibrary.ForceBuiltIn)
+            bool builtInPipeline = GraphicsSettings.defaultRenderPipeline == null;
+
+            if (builtInPipeline)
             {
                 report.AppendLine("[INTEGRITY] NOTE built-in pipeline build: " + nonUrpMaterials +
                                   " material slots do not use URP shaders");
@@ -103,7 +105,7 @@ namespace IronVeil.EditorTools
 
             failures += Check(report, sceneInBuildSettings, "Test scene is in build settings");
             failures += Check(report, RenderSettings.skybox != null, "Skybox material assigned");
-            if (MaterialLibrary.ForceBuiltIn)
+            if (builtInPipeline)
             {
                 report.AppendLine("[INTEGRITY] NOTE built-in pipeline build: no URP pipeline assigned");
             }

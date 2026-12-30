@@ -37,6 +37,11 @@ namespace IronVeil.EditorTools
                     return;
                 }
 
+                // The build process does not run ProjectSetup, so decide the pipeline from the
+                // project state: no default pipeline means this is a built-in fallback build.
+                MaterialLibrary.ForceBuiltIn = GraphicsSettings.defaultRenderPipeline == null;
+                Debug.Log("[Build] pipeline: " + (MaterialLibrary.ForceBuiltIn ? "built-in (fallback)" : "URP"));
+
                 Debug.Log("[Build] Stage 1/3: generating scene and prefab.");
                 SceneBuilder.BuildAll();
 
