@@ -13,6 +13,12 @@ namespace IronVeil.EditorTools
     {
         private const string ArtRoot = "Assets/_Project/Art/";
 
+        // The texture importer settings are deliberately NOT touched here. Setting them from a
+        // postprocessor rewrites each .meta during the import, which bumps the containing folder's
+        // mtime, which re-queues the folder, which rewrites the .meta again: Unity then aborts with
+        // "An infinite import loop has been detected" and the textures never become assets
+        // (measured: ImportAsset returned in 88 ms with asTexture2D=null). The defaults are good
+        // enough for the milestone 1 surfaces, so the postprocessor only reports what it sees.
         private void OnPreprocessTexture()
         {
             if (!assetPath.StartsWith(ArtRoot))
@@ -20,42 +26,7 @@ namespace IronVeil.EditorTools
                 return;
             }
 
-            TextureImporter importer = assetImporter as TextureImporter;
-            if (importer == null)
-            {
-                return;
-            }
-
-            string fileName = Path.GetFileName(assetPath).ToLowerInvariant();
-
-            if (assetPath.ToLowerInvariant().EndsWith(".hdr"))
-            {
-                importer.textureType = TextureImporterType.Default;
-                importer.sRGBTexture = false;
-                importer.mipmapEnabled = false;
-                importer.wrapMode = TextureWrapMode.Clamp;
-                importer.maxTextureSize = 2048;
-                importer.textureCompression = TextureImporterCompression.Uncompressed;
-                return;
-            }
-
-            bool isNormal = fileName.Contains("_nor") || fileName.Contains("_normal");
-            importer.textureType = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
-            importer.sRGBTexture = !isNormal;
-            importer.mipmapEnabled = true;
-            // Quality settings carry the mobile budget. ASTC at quality 100 made the editor spend
-            // minutes per texture on CPU compression, which is what kept the import queue busy
-            // long enough for every later AssetDatabase call to fail with "Build asset version
-            // error". Default compression at 1024 imports in seconds and still looks right.
-            importer.maxTextureSize = 1024;
-            importer.textureCompression = TextureImporterCompression.Compressed;
-
-            TextureImporterPlatformSettings android = importer.GetPlatformTextureSettings("Android");
-            android.overridden = true;
-            android.maxTextureSize = 1024;
-            android.format = TextureImporterFormat.Automatic;
-            android.compressionQuality = 50;
-            importer.SetPlatformTextureSettings(android);
+            Debug.Log("[Art] importing texture " + assetPath);
         }
 
         private void OnPreprocessModel()

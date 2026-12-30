@@ -72,7 +72,7 @@ namespace IronVeil.EditorTools
                 }
 
                 bool assetReady = false;
-                for (int attempt = 0; attempt < 12; attempt++)
+                for (int attempt = 0; attempt < 3; attempt++)
                 {
                     AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                     assetReady = !probeIsArt || SkipArtProbe
