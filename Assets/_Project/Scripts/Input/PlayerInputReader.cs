@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -137,10 +138,23 @@ namespace IronVeil.Input
 
             if (actionsAsset == null)
             {
-                // The serialized reference is the normal path; this keeps input working when the
-                // editor could not import the authored .inputactions asset and the build fell back
-                // to the generated copy under Resources.
+                // The serialized reference is the normal path. When the editor could not import
+                // the authored .inputactions asset, the same bindings are compiled in as JSON and
+                // the action asset is built from them here, so player input never depends on an
+                // asset import succeeding.
                 actionsAsset = Resources.Load<InputActionAsset>("IronVeilInput");
+                if (actionsAsset == null)
+                {
+                    try
+                    {
+                        actionsAsset = InputActionAsset.FromJson(IronVeilInputJson.Json);
+                        Debug.Log("[Input] Built the action asset from the compiled-in bindings.");
+                    }
+                    catch (Exception exception)
+                    {
+                        Debug.LogError("[Input] Compiled-in bindings could not be parsed: " + exception.Message);
+                    }
+                }
             }
 
             if (actionsAsset == null)
