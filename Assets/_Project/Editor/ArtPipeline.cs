@@ -155,6 +155,36 @@ namespace IronVeil.EditorTools
             return result;
         }
 
+        /// <summary>
+        /// One material for a prop that is built from a primitive instead of its FBX, using the
+        /// model's own CC0 diffuse map so the prop still carries real texture detail.
+        /// </summary>
+        public static Material ModelFallbackMaterial(string modelId, float smoothness, float metallic)
+        {
+            string assetPath = MaterialRoot + "/M_" + modelId + ".mat";
+            Material existing = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
+            if (existing != null)
+            {
+                return existing;
+            }
+
+            Directory.CreateDirectory(MaterialRoot);
+            Texture2D baseMap = null;
+            string folder = ModelRoot + "/" + modelId;
+            if (Directory.Exists(folder))
+            {
+                string[] diffuse = Directory.GetFiles(folder, "*_diff_2k.jpg");
+                if (diffuse.Length > 0)
+                {
+                    baseMap = LoadTexture(diffuse[0]);
+                }
+            }
+
+            Material material = CreateLit("M_" + modelId, baseMap, null, smoothness, metallic, Vector2.one);
+            AssetDatabase.CreateAsset(material, assetPath);
+            return material;
+        }
+
         public static Material Skybox(string hdriAssetPath)
         {
             Directory.CreateDirectory(MaterialRoot);

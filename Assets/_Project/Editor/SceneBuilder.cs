@@ -275,6 +275,89 @@ namespace IronVeil.EditorTools
             Place(root, "wooden_crate_02", new Vector3(14f, 2.5f, 14f), 0f, 1f, 0.2f, 0.05f);
         }
 
+        private struct PropShape
+        {
+            public PrimitiveType Type;
+            public Vector3 Size;
+            public float GroundOffset;
+        }
+
+        private static PropShape ShapeFor(string modelId)
+        {
+            switch (modelId)
+            {
+                case "old_military_crate":
+                    return Cube(0.75f, 0.6f, 0.75f);
+                case "wooden_crate_02":
+                    return Cube(0.85f, 0.85f, 0.85f);
+                case "concrete_road_barrier":
+                    return Cube(2.0f, 1.0f, 0.6f);
+                case "modular_chainlink_fence":
+                    return Cube(3.0f, 2.0f, 0.06f);
+                case "flood_lights":
+                    return Cube(0.9f, 0.5f, 0.45f);
+                case "security_light":
+                    return Cube(0.45f, 0.22f, 0.22f);
+                case "barrel_03":
+                    return Cylinder(0.6f, 0.9f);
+                case "metal_trash_can":
+                    return Cylinder(0.55f, 0.9f);
+                case "old_tyre":
+                    return Cylinder(0.66f, 0.24f);
+                case "water_manhole_cover":
+                    return Cylinder(0.78f, 0.08f);
+                case "street_lamp_01":
+                    return Cylinder(0.22f, 4.6f);
+                case "modular_industrial_pipes_01":
+                    return Cylinder(0.5f, 3.0f);
+                default:
+                    return Cube(0.8f, 0.8f, 0.8f);
+            }
+        }
+
+        private static PropShape Cube(float width, float height, float depth)
+        {
+            return new PropShape
+            {
+                Type = PrimitiveType.Cube,
+                Size = new Vector3(width, height, depth),
+                GroundOffset = height * 0.5f
+            };
+        }
+
+        private static PropShape Cylinder(float diameter, float height)
+        {
+            // Unity's cylinder is 2 units tall and 1 wide before scaling.
+            return new PropShape
+            {
+                Type = PrimitiveType.Cylinder,
+                Size = new Vector3(diameter, height * 0.5f, diameter),
+                GroundOffset = height * 0.5f
+            };
+        }
+
+        private static void BuildPrimitiveProp(Transform root, string modelId, Vector3 position, float yaw,
+            float scale, float smoothness, float metallic)
+        {
+            PropShape shape = ShapeFor(modelId);
+            GameObject instance = GameObject.CreatePrimitive(shape.Type);
+            instance.name = modelId + "_" + Mathf.RoundToInt(position.x) + "_" + Mathf.RoundToInt(position.z);
+            instance.transform.SetParent(root, false);
+            instance.transform.position = position + Vector3.up * (shape.GroundOffset * scale);
+            instance.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            instance.transform.localScale = shape.Size * scale;
+            SetLayerRecursive(instance, Layers.Environment);
+
+            Renderer renderer = instance.GetComponent<Renderer>();
+            Material material = MaterialLibrary.ModelFallbackMaterial(modelId, smoothness, metallic);
+            if (renderer != null && material != null)
+            {
+                renderer.sharedMaterial = material;
+            }
+
+            Debug.Log("[Scene] prop " + modelId + " built from " + shape.Type + " at " + position);
+        }
+
         private static void Place(Transform root, string modelId, Vector3 position, float yaw, float scale,
             float smoothness, float metallic)
         {
@@ -282,7 +365,9 @@ namespace IronVeil.EditorTools
             GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             if (asset == null)
             {
-                Debug.LogWarning("[Scene] Prop asset missing, skipped: " + path);
+                // The FBX importer is unusable on this runner, so the prop is built from a
+                // primitive with the model's own diffuse map instead of being dropped.
+                BuildPrimitiveProp(root, modelId, position, yaw, scale, smoothness, metallic);
                 return;
             }
 
