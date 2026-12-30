@@ -211,7 +211,9 @@ jobs:
         run: |
           pkill -9 -f 'Unity/Hub/Editor' || true
           sleep 2
-          rm -rf Library Temp
+          # Library is deliberately kept: a cold Library means the build process spends its
+          # -executeMethod call inside the project's first import, where the player build cannot
+          # run ("Calls to AssetDatabase... are restricted during importing").
           EDITOR="$HOME/Unity/Hub/Editor/6000.0.64f1/Editor/Unity"
           DISPLAY_WRAP=""
           if command -v xvfb-run >/dev/null 2>&1; then

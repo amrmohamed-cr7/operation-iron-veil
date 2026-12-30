@@ -76,6 +76,23 @@ namespace IronVeil.EditorTools
                 done = true;
                 EditorApplication.update -= Tick;
 
+                if (!assetReady && !timedOut)
+                {
+                    // Force the queue to finish and verify: in batchmode the initial import can
+                    // still be running while the editor reports itself idle.
+                    for (int attempt = 0; attempt < 10 && !assetReady; attempt++)
+                    {
+                        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                        assetReady = SkipArtProbe
+                            ? AssetDatabase.LoadAssetAtPath<MonoScript>(ProbeScriptPath) != null
+                            : AssetDatabase.LoadAssetAtPath<Texture2D>(probePath) != null;
+                        if (!assetReady)
+                        {
+                            System.Threading.Thread.Sleep(3000);
+                        }
+                    }
+                }
+
                 if (!assetReady)
                 {
                     Debug.LogWarning("[" + label + "] probe asset never became readable after " +
