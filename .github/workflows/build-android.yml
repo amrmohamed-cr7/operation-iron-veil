@@ -135,7 +135,7 @@ jobs:
             DISPLAY_WRAP="xvfb-run -a"
           fi
           set +e
-          $DISPLAY_WRAP "$EDITOR" -batchmode -quit \
+          timeout 1200 $DISPLAY_WRAP "$EDITOR" -batchmode \
             -buildTarget Android \
             -projectPath "$GITHUB_WORKSPACE" \
             -executeMethod IronVeil.EditorTools.ScenePreview.Capture \
@@ -162,7 +162,7 @@ jobs:
             DISPLAY_WRAP="xvfb-run -a"
           fi
           set +e
-          $DISPLAY_WRAP "$EDITOR" -batchmode -quit \
+          timeout 3000 $DISPLAY_WRAP "$EDITOR" -batchmode \
             -buildTarget Android \
             -projectPath "$GITHUB_WORKSPACE" \
             -executeMethod IronVeil.EditorTools.BuildScript.Build \

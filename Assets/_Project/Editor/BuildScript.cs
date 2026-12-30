@@ -17,6 +17,14 @@ namespace IronVeil.EditorTools
 
         public static void Build()
         {
+            // -executeMethod runs during the project's first import, where AssetDatabase returns
+            // null for assets that are still importing (textures, prefabs). Wait for the first
+            // editor update instead.
+            EditorApplication.delayCall += RunBuild;
+        }
+
+        private static void RunBuild()
+        {
             try
             {
                 Directory.CreateDirectory("build");

@@ -19,6 +19,12 @@ namespace IronVeil.EditorTools
 
         public static void Capture()
         {
+            // Same reason as BuildScript: run after the first import, not during it.
+            EditorApplication.delayCall += RunCapture;
+        }
+
+        private static void RunCapture()
+        {
             try
             {
                 bool builtInThisRun = false;
