@@ -29,7 +29,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          LICENSE_STATE=$(timeout 90 unity license status 2>&1 || true)
+          timeout 90 unity license status > /tmp/license_state.txt 2>&1 || true
+          LICENSE_STATE=$(cat /tmp/license_state.txt 2>/dev/null || true)
           echo "$LICENSE_STATE"
           if echo "$LICENSE_STATE" | grep -qi "none active"; then
             bash tools/unity_signin.sh 2
@@ -37,7 +38,8 @@ jobs:
           else
             echo "licence already active"
           fi
-          timeout 90 unity license status || true
+          timeout 90 unity license status > /tmp/license_final.txt 2>&1 || true
+          cat /tmp/license_final.txt 2>/dev/null || true
 
       - name: Free disk space
         run: |
