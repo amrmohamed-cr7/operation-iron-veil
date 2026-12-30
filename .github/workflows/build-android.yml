@@ -20,6 +20,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # Disk cleanup runs BEFORE the Unity CLI is installed: the CLI lives under
+      # /opt/hostedtoolcache, which this step deletes (that is what broke run 52648301370).
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android /opt/hostedtoolcache /usr/share/dotnet /usr/local/share/boost 2>/dev/null || true
+          df -h /
+
       - name: Install Unity CLI
         uses: Unity-Technologies/setup-unity-cli@v1
 
@@ -41,12 +49,6 @@ jobs:
           timeout 90 unity license status > /tmp/license_final.txt 2>&1 || true
           cat /tmp/license_final.txt 2>/dev/null || true
 
-      - name: Free disk space
-        run: |
-          df -h /
-          sudo rm -rf /usr/local/lib/android /opt/hostedtoolcache /usr/share/dotnet /usr/local/share/boost 2>/dev/null || true
-          df -h /
-
       - name: Cache Unity downloads
         uses: actions/cache@v4
         with:
@@ -58,6 +60,7 @@ jobs:
 
       - name: Install Unity 6000.0.64f1 with Android support
         run: |
+          command -v unity || { echo "unity CLI missing from PATH"; exit 1; }
           unity install 6000.0.64f1 -m android --accept-eula --non-interactive -y
           df -h /
 
