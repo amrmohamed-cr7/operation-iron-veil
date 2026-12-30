@@ -118,6 +118,12 @@ namespace IronVeil.EditorTools
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.Mono2x);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7;
 
+            // The browser upload path (MediaFire) refuses anything over 25 MiB, and the APK was
+            // 580 KB over. The default .NET Framework profile drags in System.Data, System.Drawing,
+            // System.Configuration, System.ServiceModel and friends (~1.2 MB compressed) that a
+            // first-person demo never touches. .NET Standard keeps the same APIs the game uses.
+            PlayerSettings.SetApiCompatibilityLevel(NamedBuildTarget.Android, ApiCompatibilityLevel.NET_Standard);
+
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
             PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
 
