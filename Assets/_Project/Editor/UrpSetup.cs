@@ -21,30 +21,23 @@ namespace IronVeil.EditorTools
 
         public static UniversalRenderPipelineAsset Configure()
         {
-            if (!Directory.Exists(SettingsFolder))
-            {
-                Directory.CreateDirectory(SettingsFolder);
-                AssetDatabase.Refresh();
-            }
+            EnsureFolder(SettingsFolder);
 
-            UniversalRendererData rendererData = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(RendererPath);
+            UniversalRendererData rendererData = LoadOrCreateRenderer();
             if (rendererData == null)
             {
-                rendererData = ScriptableObject.CreateInstance<UniversalRendererData>();
-                AssetDatabase.CreateAsset(rendererData, RendererPath);
+                throw new InvalidOperationException("[URP] Renderer data could not be created at " + RendererPath + ".");
             }
 
             UniversalRenderPipelineAsset pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelinePath);
             if (pipeline == null)
             {
-                pipeline = CreatePipelineAsset(rendererData);
+                pipeline = CreatePipelineWithRetry(rendererData);
                 if (pipeline == null)
                 {
-                    Debug.LogError("[URP] Pipeline asset could not be created. Rendering will fall back to the built-in pipeline.");
-                    return null;
+                    throw new InvalidOperationException(
+                        "[URP] Pipeline asset could not be created at " + PipelinePath + ".");
                 }
-
-                AssetDatabase.CreateAsset(pipeline, PipelinePath);
             }
 
             ApplyMobileDefaults(pipeline);
@@ -59,6 +52,102 @@ namespace IronVeil.EditorTools
             Debug.Log("[URP] Pipeline asset ready: " + PipelinePath + " (HDR off, MSAA 2x, render scale 1, shadow distance " +
                       pipeline.shadowDistance + ").");
             return pipeline;
+        }
+
+        /// <summary>
+        /// Creates the settings folders through the AssetDatabase. Using Directory.CreateDirectory
+        /// followed by Refresh() leaves the database importing while the pipeline asset is built,
+        /// which is what made URP throw InvalidImportException ("AssetDatabase cannot load now").
+        /// </summary>
+        private static void EnsureFolder(string folder)
+        {
+            string[] parts = folder.Split('/');
+            string current = parts[0];
+
+            for (int i = 1; i < parts.Length; i++)
+            {
+                string next = current + "/" + parts[i];
+                if (!AssetDatabase.IsValidFolder(next))
+                {
+                    AssetDatabase.CreateFolder(current, parts[i]);
+                }
+
+                current = next;
+            }
+        }
+
+        private static UniversalRendererData LoadOrCreateRenderer()
+        {
+            UniversalRendererData rendererData = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(RendererPath);
+            if (rendererData != null)
+            {
+                return rendererData;
+            }
+
+            for (int attempt = 1; attempt <= 3; attempt++)
+            {
+                try
+                {
+                    rendererData = ScriptableObject.CreateInstance<UniversalRendererData>();
+                    AssetDatabase.CreateAsset(rendererData, RendererPath);
+                    AssetDatabase.ImportAsset(RendererPath, ImportAssetOptions.ForceSynchronousImport);
+                    return AssetDatabase.LoadAssetAtPath<UniversalRendererData>(RendererPath);
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogWarning("[URP] Renderer data attempt " + attempt + " failed: " + exception.Message);
+                }
+
+                Settle();
+            }
+
+            return AssetDatabase.LoadAssetAtPath<UniversalRendererData>(RendererPath);
+        }
+
+        /// <summary>
+        /// The pipeline factory loads package textures (blue noise) through the AssetDatabase, which
+        /// fails while an import is still running. Retry on a settled database instead of aborting.
+        /// </summary>
+        private static UniversalRenderPipelineAsset CreatePipelineWithRetry(ScriptableRendererData rendererData)
+        {
+            for (int attempt = 1; attempt <= 4; attempt++)
+            {
+                try
+                {
+                    UniversalRenderPipelineAsset created = CreatePipelineAsset(rendererData);
+                    if (created != null)
+                    {
+                        AssetDatabase.CreateAsset(created, PipelinePath);
+                        AssetDatabase.ImportAsset(PipelinePath, ImportAssetOptions.ForceSynchronousImport);
+                        UniversalRenderPipelineAsset loaded = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelinePath);
+                        if (loaded != null)
+                        {
+                            Debug.Log("[URP] Pipeline asset created on attempt " + attempt + ".");
+                            return loaded;
+                        }
+                    }
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogWarning("[URP] Pipeline asset attempt " + attempt + " failed: " + exception.Message);
+                }
+
+                UniversalRenderPipelineAsset existing = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelinePath);
+                if (existing != null)
+                {
+                    return existing;
+                }
+
+                Settle();
+            }
+
+            return null;
+        }
+
+        private static void Settle()
+        {
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            System.Threading.Thread.Sleep(1000);
         }
 
         private static UniversalRenderPipelineAsset CreatePipelineAsset(ScriptableRendererData rendererData)

@@ -21,6 +21,9 @@ namespace IronVeil.EditorTools
         {
             try
             {
+                // A freshly resolved package set can still be importing when this runs, and URP
+                // asset creation loads package textures. Finish any pending import first.
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 ConfigureLayers();
                 ConfigurePlayerSettings();
                 ConfigureInputHandler();

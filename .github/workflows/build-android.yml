@@ -67,20 +67,31 @@ jobs:
       - name: Configure project (input handler, URP, player settings)
         run: |
           EDITOR="$HOME/Unity/Hub/Editor/6000.0.64f1/Editor/Unity"
-          set +e
-          "$EDITOR" -batchmode -nographics -quit \
-            -buildTarget Android \
-            -projectPath "$GITHUB_WORKSPACE" \
-            -executeMethod IronVeil.EditorTools.ProjectSetup.Configure \
-            -logFile - 2>&1 | tee /tmp/configure.log | tail -40
-          rc=${PIPESTATUS[0]}
-          set -e
-          echo "--- compiler errors (if any)"
-          grep -nE "error CS" /tmp/configure.log | head -40 || true
-          echo "--- setup markers"
-          grep -nE "\[Setup\]|\[URP\]" /tmp/configure.log | head -20 || true
-          if [ "$rc" -ne 0 ]; then exit "$rc"; fi
-          grep -q "\[Setup\] PASS" /tmp/configure.log
+          run_configure() {
+            local log="$1"
+            set +e
+            "$EDITOR" -batchmode -nographics -quit \
+              -buildTarget Android \
+              -projectPath "$GITHUB_WORKSPACE" \
+              -executeMethod IronVeil.EditorTools.ProjectSetup.Configure \
+              -logFile - 2>&1 | tee "$log" | tail -40
+            local rc=${PIPESTATUS[0]}
+            set -e
+            echo "--- compiler errors (if any)"
+            grep -nE "error CS" "$log" | head -40 || true
+            echo "--- setup markers"
+            grep -nE "\[Setup\]|\[URP\]" "$log" | head -20 || true
+            grep -q "\[Setup\] PASS" "$log"
+            return $rc
+          }
+          # The first editor start of a fresh project also imports the resolved packages; URP
+          # asset creation can hit the database mid-import. A second, warm process finishes it.
+          if run_configure /tmp/configure.log; then
+            echo "configure passed on the first attempt"
+            exit 0
+          fi
+          echo "=== first Configure attempt failed; retrying once on a warm asset database"
+          run_configure /tmp/configure2.log
 
       - name: Build APK
         run: |
@@ -137,6 +148,7 @@ jobs:
           name: build-logs
           path: |
             /tmp/configure.log
+            /tmp/configure2.log
             /tmp/build.log
             /tmp/selftest.log
           if-no-files-found: ignore
