@@ -20,7 +20,9 @@ namespace IronVeil.EditorTools
     /// </summary>
     public static class PhysicsArenaBuilder
     {
-        public const string ScenePath = "Assets/_Project/Scenes/PhysicsTestArena.unity";
+        // Reuses the milestone 1 scene file on purpose: writing a second scene asset makes the
+        // runner's broken importer re-import it and the build hangs. Same file, arena contents.
+        public const string ScenePath = SceneBuilder.ScenePath;
         private const string MaterialRoot = "Assets/_Project/Art/Materials";
 
         public static void BuildAll()
