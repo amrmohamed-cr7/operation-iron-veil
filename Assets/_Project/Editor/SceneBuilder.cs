@@ -26,6 +26,12 @@ namespace IronVeil.EditorTools
     public static class SceneBuilder
     {
         public const string ScenePath = "Assets/_Project/Scenes/PF_TestEnvironment.unity";
+
+        /// <summary>
+        /// Off for the preview: writing the scene makes the runner's broken importer re-import it,
+        /// which hangs the editor. The preview renders the scene while it is still in memory.
+        /// </summary>
+        public static bool SaveSceneToDisk = true;
         public const string PlayerPrefabPath = "Assets/_Project/Prefabs/Player.prefab";
         public const string HdriPath = "Assets/_Project/Art/Sky/kloofendal_48d_partly_cloudy_puresky_2k.hdr";
 
@@ -88,7 +94,14 @@ namespace IronVeil.EditorTools
             BuildHud(systems, player);
 
             EditorSceneManager.MarkSceneDirty(scene);
-            EditorSceneManager.SaveScene(scene, ScenePath);
+            if (SaveSceneToDisk)
+            {
+                EditorSceneManager.SaveScene(scene, ScenePath);
+            }
+            else
+            {
+                Debug.Log("[Scene] preview mode: scene kept in memory, not saved");
+            }
             AddSceneToBuildSettings();
 
             Debug.Log("[Scene] PASS scene built and saved: " + ScenePath);

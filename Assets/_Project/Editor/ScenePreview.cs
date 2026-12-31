@@ -27,6 +27,11 @@ namespace IronVeil.EditorTools
         {
             try
             {
+                // No asset writes at all in this process: see SceneBuilder.SaveSceneToDisk and
+                // MaterialLibrary.Transient. Writing assets here re-triggers the broken importer.
+                SceneBuilder.SaveSceneToDisk = false;
+                MaterialLibrary.Transient = true;
+
                 bool builtInThisRun = false;
                 if (!File.Exists(SceneBuilder.ScenePath))
                 {
@@ -52,9 +57,6 @@ namespace IronVeil.EditorTools
                     Debug.LogWarning("[Preview] no scene asset on disk; capturing the open scene as it is");
                 }
 
-                // Only after the scene is on disk: a scene saved with in-memory materials would
-                // lose its references, and the APK build reuses that scene.
-                MaterialLibrary.Transient = true;
                 RepairBrokenMaterials();
 
                 Camera camera = FindCamera();
