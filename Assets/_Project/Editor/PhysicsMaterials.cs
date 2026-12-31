@@ -12,6 +12,12 @@ namespace IronVeil.EditorTools
     {
         public const string Root = "Assets/_Project/Settings/Physics";
 
+        // Unity 6 gives a PhysicsMaterial the ".physicsMaterial" extension. Writing one as ".mat"
+        // puts a physics asset where the importer expects a Material, and the runner's importer
+        // then loops forever on the next reimport, which is what stalled the milestone 2 build.
+        private const string Extension = ".physicsMaterial";
+        private const string LegacyExtension = ".mat";
+
         public static void CreateAll()
         {
             Directory.CreateDirectory(Root);
@@ -25,12 +31,22 @@ namespace IronVeil.EditorTools
 
         public static PhysicsMaterial Get(string name)
         {
-            return AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(Root + "/" + name + ".mat");
+            PhysicsMaterial material = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(AssetPath(name));
+            return material != null
+                ? material
+                : AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(LegacyAssetPath(name));
         }
 
         private static void Make(string name, float dynamicFriction, float staticFriction, float bounciness)
         {
-            string path = Root + "/" + name + ".mat";
+            string legacy = LegacyAssetPath(name);
+            if (File.Exists(legacy))
+            {
+                AssetDatabase.DeleteAsset(legacy);
+                Debug.Log("[Setup] removed legacy physics asset written with a Material extension: " + legacy);
+            }
+
+            string path = AssetPath(name);
             PhysicsMaterial material = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(path);
             if (material == null)
             {
@@ -44,6 +60,16 @@ namespace IronVeil.EditorTools
             material.frictionCombine = PhysicsMaterialCombine.Average;
             material.bounceCombine = PhysicsMaterialCombine.Maximum;
             EditorUtility.SetDirty(material);
+        }
+
+        private static string AssetPath(string name)
+        {
+            return Root + "/" + name + Extension;
+        }
+
+        private static string LegacyAssetPath(string name)
+        {
+            return Root + "/" + name + LegacyExtension;
         }
     }
 }

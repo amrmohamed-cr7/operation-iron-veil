@@ -208,6 +208,9 @@ jobs:
           if-no-files-found: ignore
 
       - name: Build APK
+        # A stalled editor used to burn an hour and leave no log behind. Cap the step so the
+        # upload steps below still run and the build log survives.
+        timeout-minutes: 25
         run: |
           pkill -9 -f 'Unity/Hub/Editor' || true
           sleep 2
@@ -228,7 +231,7 @@ jobs:
           echo "editor pid $EDITOR_PID"
           # Watch the editor instead of wrapping it in timeout: a killed editor takes the step log
           # with it, and then there is nothing to diagnose. Progress lines keep the log useful.
-          DEADLINE=$((SECONDS + 6000))
+          DEADLINE=$((SECONDS + 900))
           NEXT_REPORT=$((SECONDS + 60))
           RC=0
           while kill -0 "$EDITOR_PID" 2>/dev/null; do
@@ -237,7 +240,7 @@ jobs:
             fi
             if [ "$SECONDS" -ge "$NEXT_REPORT" ]; then
               NEXT_REPORT=$((SECONDS + 60))
-              echo "--- [${SECONDS}s] $(grep -aE '^\[Build\]|BuildPlayer|Gradle|Compiling|error CS|Exception' /tmp/build.log | tail -1)"
+              echo "--- [${SECONDS}s] $(grep -aE '^\[Build\]|^\[Arena\]|^\[Scene\]|^\[Setup\]|BuildPlayer|Gradle|Compiling|error CS|Exception|import loop' /tmp/build.log | tail -1)"
             fi
             if [ "$SECONDS" -ge "$DEADLINE" ]; then
               echo "deadline reached; stopping the editor"
