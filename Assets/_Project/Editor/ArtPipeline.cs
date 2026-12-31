@@ -255,9 +255,14 @@ namespace IronVeil.EditorTools
 
             if (baseMap != null)
             {
+                // URP/Lit reads _BaseMap, the built-in Standard shader reads _MainTex. Both are set
+                // so the same material shows its texture on either pipeline.
                 material.SetTexture("_BaseMap", baseMap);
                 material.SetTextureScale("_BaseMap", tiling);
                 material.SetColor("_BaseColor", Color.white);
+                material.SetTexture("_MainTex", baseMap);
+                material.SetTextureScale("_MainTex", tiling);
+                material.SetColor("_Color", Color.white);
             }
             else
             {
