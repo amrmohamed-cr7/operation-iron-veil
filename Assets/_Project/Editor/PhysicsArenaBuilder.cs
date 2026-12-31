@@ -25,28 +25,27 @@ namespace IronVeil.EditorTools
 
         public static void BuildAll()
         {
-            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            // Start from the milestone 1 environment: it already carries the player, camera, touch
+            // UI and input wiring, which the physics stations must not duplicate.
+            SceneBuilder.BuildAll();
+            Scene scene = EditorSceneManager.GetActiveScene();
 
-            GameObject root = new GameObject("PhysicsTestArena");
+            GameObject root = GameObject.Find("PhysicsTestArena") ?? new GameObject("PhysicsTestArena");
             Transform stations = new GameObject("Stations").transform;
             stations.SetParent(root.transform, false);
 
-            Material floorMaterial = Surface("M_Asphalt", "Asphalt012", new Vector2(10f, 10f), 0.28f);
             Material concreteMaterial = Surface("M_Concrete", "Concrete034", new Vector2(3f, 3f), 0.22f);
             Material metalMaterial = Surface("M_MetalPanel", "Metal032", new Vector2(2f, 2f), 0.5f, 0.85f);
 
-            BuildGround(root.transform, floorMaterial);
             BuildGroundingStation(stations, concreteMaterial);
             BuildMovingPlatformStation(stations, concreteMaterial, metalMaterial);
             BuildPushableStation(stations, metalMaterial);
             BuildResetStation(stations);
-            BuildLighting(root.transform);
-            BuildPlayer(root.transform);
 
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath) ?? "Assets");
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
-            Debug.Log("[Arena] PASS physics test arena built and saved: " + ScenePath);
+            Debug.Log("[Arena] PASS physics test arena built on top of the milestone 1 scene: " + ScenePath);
         }
 
         private static void BuildGround(Transform parent, Material material)
