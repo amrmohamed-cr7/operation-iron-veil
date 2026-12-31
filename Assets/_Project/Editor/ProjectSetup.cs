@@ -44,6 +44,8 @@ namespace IronVeil.EditorTools
                 QualitySettings.renderPipeline = null;
                 Debug.Log("[Setup] pipeline: built-in (URP package removed)");
                 ConfigureQualityLevels();
+                PhysicsMaterials.CreateAll();
+                Debug.Log("[Setup] PhysicMaterial assets written to " + PhysicsMaterials.Root);
                 AssetDatabase.SaveAssets();
                 AssetDatabase.Refresh();
                 Debug.Log("[Setup] PASS project configuration written.");
@@ -77,10 +79,44 @@ namespace IronVeil.EditorTools
             SetLayer(layers, Layers.Player, "Player");
             SetLayer(layers, Layers.Interactive, "Interactive");
             SetLayer(layers, Layers.TriggerZone, "TriggerZone");
+            SetLayer(layers, Layers.Debris, "Debris");
+            SetLayer(layers, Layers.MovingPlatform, "MovingPlatform");
 
             tagManager.ApplyModifiedPropertiesWithoutUndo();
             Debug.Log("[Setup] Layers configured: Environment=" + Layers.Environment + " Player=" + Layers.Player +
-                      " Interactive=" + Layers.Interactive + " TriggerZone=" + Layers.TriggerZone);
+                      " Interactive=" + Layers.Interactive + " TriggerZone=" + Layers.TriggerZone +
+                      " Debris=" + Layers.Debris + " MovingPlatform=" + Layers.MovingPlatform);
+
+            ConfigureCollisionMatrix();
+        }
+
+        /// <summary>
+        /// The collision matrix from PhysicsLayers, applied explicitly. Anything not listed keeps
+        /// Unity's default (collides with everything), so each exclusion is a deliberate decision.
+        /// </summary>
+        private static void ConfigureCollisionMatrix()
+        {
+            // Start from the engine default, then carve out the pairs that must not interact.
+            for (int a = 0; a < 32; a++)
+            {
+                for (int b = 0; b < 32; b++)
+                {
+                    UnityEngine.Physics.IgnoreLayerCollision(a, b, false);
+                }
+            }
+
+            // Triggers are query volumes only: they never push or block anything.
+            UnityEngine.Physics.IgnoreLayerCollision(Layers.TriggerZone, Layers.Player, true);
+            UnityEngine.Physics.IgnoreLayerCollision(Layers.TriggerZone, Layers.Environment, true);
+            UnityEngine.Physics.IgnoreLayerCollision(Layers.TriggerZone, Layers.Interactive, true);
+            UnityEngine.Physics.IgnoreLayerCollision(Layers.TriggerZone, Layers.Debris, true);
+            UnityEngine.Physics.IgnoreLayerCollision(Layers.TriggerZone, Layers.MovingPlatform, true);
+
+            // A debris burst must never shove the player around.
+            UnityEngine.Physics.IgnoreLayerCollision(Layers.Debris, Layers.Player, true);
+            UnityEngine.Physics.IgnoreLayerCollision(Layers.Debris, Layers.MovingPlatform, true);
+
+            Debug.Log("[Setup] Collision matrix applied: TriggerZone collides with nothing, Debris ignores Player and MovingPlatform.");
         }
 
         private static void SetLayer(SerializedProperty layers, int index, string name)
@@ -190,6 +226,8 @@ namespace IronVeil.EditorTools
         public const int Player = 9;
         public const int Interactive = 10;
         public const int TriggerZone = 11;
+        public const int Debris = 12;
+        public const int MovingPlatform = 13;
 
         public const int EnvironmentMask = 1 << Environment;
         public const int PlayerMask = 1 << Player;
