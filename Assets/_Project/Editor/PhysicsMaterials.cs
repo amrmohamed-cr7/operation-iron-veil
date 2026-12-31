@@ -5,7 +5,7 @@ using UnityEngine;
 namespace IronVeil.EditorTools
 {
     /// <summary>
-    /// Creates the shared PhysicMaterial assets. They live as real assets so a prefab can point at
+    /// Creates the shared PhysicsMaterial assets. They live as real assets so a prefab can point at
     /// them and so the tuning is visible in the Inspector instead of hidden in code.
     /// </summary>
     public static class PhysicsMaterials
@@ -23,26 +23,26 @@ namespace IronVeil.EditorTools
             AssetDatabase.SaveAssets();
         }
 
-        public static PhysicMaterial Get(string name)
+        public static PhysicsMaterial Get(string name)
         {
-            return AssetDatabase.LoadAssetAtPath<PhysicMaterial>(Root + "/" + name + ".mat");
+            return AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(Root + "/" + name + ".mat");
         }
 
         private static void Make(string name, float dynamicFriction, float staticFriction, float bounciness)
         {
             string path = Root + "/" + name + ".mat";
-            PhysicMaterial material = AssetDatabase.LoadAssetAtPath<PhysicMaterial>(path);
+            PhysicsMaterial material = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(path);
             if (material == null)
             {
-                material = new PhysicMaterial(name);
+                material = new PhysicsMaterial(name);
                 AssetDatabase.CreateAsset(material, path);
             }
 
             material.dynamicFriction = dynamicFriction;
             material.staticFriction = staticFriction;
             material.bounciness = bounciness;
-            material.frictionCombine = PhysicMaterialCombine.Average;
-            material.bounceCombine = PhysicMaterialCombine.Maximum;
+            material.frictionCombine = PhysicsMaterialCombine.Average;
+            material.bounceCombine = PhysicsMaterialCombine.Maximum;
             EditorUtility.SetDirty(material);
         }
     }
