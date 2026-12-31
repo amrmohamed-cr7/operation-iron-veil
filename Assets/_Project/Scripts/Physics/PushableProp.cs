@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace IronVeil.Physics
+namespace IronVeil.Phys
 {
     /// <summary>
     /// A prop the player can push. It owns its Rigidbody and its reset state; nothing else writes

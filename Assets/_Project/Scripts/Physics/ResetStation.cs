@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace IronVeil.Physics
+namespace IronVeil.Phys
 {
     /// <summary>
     /// A pad that restores every pushable prop in the arena to its authored pose. It is a trigger

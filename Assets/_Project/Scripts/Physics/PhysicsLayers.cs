@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace IronVeil.Physics
+namespace IronVeil.Phys
 {
     /// <summary>
     /// The physics layer contract for the whole project. Layer indices match ProjectSettings so a

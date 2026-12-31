@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace IronVeil.Physics
+namespace IronVeil.Phys
 {
     /// <summary>
     /// A kinematic platform that owns its own motion. The Rigidbody is kinematic and the motion is
