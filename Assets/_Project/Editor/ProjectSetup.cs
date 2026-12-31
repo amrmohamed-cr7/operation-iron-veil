@@ -105,18 +105,21 @@ namespace IronVeil.EditorTools
                 }
             }
 
-            // Triggers are query volumes only: they never push or block anything.
-            UnityEngine.Physics.IgnoreLayerCollision(Layers.TriggerZone, Layers.Player, true);
+            // Trigger volumes never block anything: every collider on the TriggerZone layer is a
+            // trigger, so keeping the pair enabled only lets the events fire. Disabling the pair
+            // would silence OnTriggerEnter too, which is what made the reset pad dead.
             UnityEngine.Physics.IgnoreLayerCollision(Layers.TriggerZone, Layers.Environment, true);
-            UnityEngine.Physics.IgnoreLayerCollision(Layers.TriggerZone, Layers.Interactive, true);
             UnityEngine.Physics.IgnoreLayerCollision(Layers.TriggerZone, Layers.Debris, true);
             UnityEngine.Physics.IgnoreLayerCollision(Layers.TriggerZone, Layers.MovingPlatform, true);
+            UnityEngine.Physics.IgnoreLayerCollision(Layers.TriggerZone, Layers.Player, false);
+            UnityEngine.Physics.IgnoreLayerCollision(Layers.TriggerZone, Layers.Interactive, false);
 
             // A debris burst must never shove the player around.
             UnityEngine.Physics.IgnoreLayerCollision(Layers.Debris, Layers.Player, true);
             UnityEngine.Physics.IgnoreLayerCollision(Layers.Debris, Layers.MovingPlatform, true);
 
-            Debug.Log("[Setup] Collision matrix applied: TriggerZone collides with nothing, Debris ignores Player and MovingPlatform.");
+            Debug.Log("[Setup] Collision matrix applied: TriggerZone reports trigger events for Player and Interactive, " +
+                      "Debris ignores Player and MovingPlatform.");
         }
 
         private static void SetLayer(SerializedProperty layers, int index, string name)
@@ -234,7 +237,10 @@ namespace IronVeil.EditorTools
         public const int InteractiveMask = 1 << Interactive;
         public const int TriggerZoneMask = 1 << TriggerZone;
 
-        public const int BlockingMask = EnvironmentMask | InteractiveMask;
-        public const int GroundMask = EnvironmentMask | InteractiveMask;
+        public const int MovingPlatformMask = 1 << MovingPlatform;
+
+        // A platform the player can stand on is ground and it is also a wall, so both masks carry it.
+        public const int BlockingMask = EnvironmentMask | InteractiveMask | MovingPlatformMask;
+        public const int GroundMask = EnvironmentMask | InteractiveMask | MovingPlatformMask;
     }
 }

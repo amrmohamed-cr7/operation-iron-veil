@@ -8,6 +8,7 @@ namespace IronVeil.Phys
     /// anything resting on it; the Transform is never written by a second script.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
+    [DefaultExecutionOrder(-100)]
     public sealed class MovingPlatform : MonoBehaviour
     {
         [Header("Path (local space of the pivot)")]
@@ -20,9 +21,12 @@ namespace IronVeil.Phys
 
         [Header("References")]
         [SerializeField] private Rigidbody body;
+        [Tooltip("Height of the band above the top face that counts as standing on the platform.")]
+        [SerializeField] private float passengerBand = 0.45f;
 
         private Vector3 _startPosition;
         private float _phase;
+        private Collider _collider;
 
         /// <summary>Movement applied during the last physics step, for passengers to consume.</summary>
         public Vector3 LastDelta { get; private set; }
@@ -44,6 +48,7 @@ namespace IronVeil.Phys
             body.isKinematic = true;
             body.useGravity = false;
             body.interpolation = RigidbodyInterpolation.Interpolate;
+            _collider = GetComponent<Collider>();
             _startPosition = body.position;
         }
 
@@ -67,6 +72,39 @@ namespace IronVeil.Phys
             Vector3 previous = body.position;
             body.MovePosition(target);
             LastDelta = target - previous;
+            CarryPassengers();
+        }
+
+        /// <summary>
+        /// A CharacterController is not a rigid body, so the solver never carries it: the platform
+        /// has to move its own passengers. Everything standing on the top face gets the same delta
+        /// the platform just applied, through Controller.Move so walls still stop it.
+        /// </summary>
+        private void CarryPassengers()
+        {
+            if (_collider == null || LastDelta.sqrMagnitude <= 1e-10f)
+            {
+                return;
+            }
+
+            Bounds bounds = _collider.bounds;
+            Vector3 centre = bounds.center + Vector3.up * (bounds.extents.y + passengerBand);
+            Vector3 halfExtents = new Vector3(
+                Mathf.Max(0.05f, bounds.extents.x * 0.9f),
+                passengerBand,
+                Mathf.Max(0.05f, bounds.extents.z * 0.9f));
+
+            Collider[] standing = Physics.OverlapBox(centre, halfExtents, Quaternion.identity,
+                PhysicsLayers.MaskOf(PhysicsLayers.Player), QueryTriggerInteraction.Ignore);
+
+            for (int i = 0; i < standing.Length; i++)
+            {
+                CharacterController passenger = standing[i].GetComponentInParent<CharacterController>();
+                if (passenger != null && passenger.transform != transform)
+                {
+                    passenger.Move(LastDelta);
+                }
+            }
         }
     }
 }

@@ -9,10 +9,12 @@ namespace IronVeil.Phys
     /// Matrix (who collides with whom) is configured by ProjectSetup and documented here:
     ///   Environment   - static world geometry; collides with everything solid.
     ///   Player        - the CharacterController capsule; collides with Environment, MovingPlatform,
-    ///                   Interactive. Never with TriggerZone (triggers only) or Debris.
+    ///                   Interactive. Never with Debris. TriggerZone is event-only: every collider on
+    ///                   it is a trigger, so the pair stays enabled for OnTriggerEnter and nothing blocks.
     ///   Interactive   - pushable props, doors, breakables; collide with Environment, Player,
     ///                   Interactive, MovingPlatform, Debris.
-    ///   TriggerZone   - query-only volumes; collide with nothing (used through OverlapBox).
+    ///   TriggerZone   - query-only volumes; every collider is a trigger, so the layer reports events
+    ///                   to Player and Interactive and can never block or push anything.
     ///   Debris        - bounded fragments; collide with Environment and Interactive only, so a
     ///                   burst of debris can never shove the player.
     ///   MovingPlatform- kinematic platforms; collide with Player, Interactive, Environment.

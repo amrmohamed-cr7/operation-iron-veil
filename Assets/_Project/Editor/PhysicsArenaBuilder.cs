@@ -77,17 +77,23 @@ namespace IronVeil.EditorTools
         {
             Transform station = Group(parent, "StationB_MovingPlatform", new Vector3(0f, 0f, 14f));
 
-            Box(station, "Ledge_Start", new Vector3(-4.5f, 0.6f, 0f), new Vector3(5f, 1.2f, 6f), ledgeMaterial, PhysicsLayers.Environment);
-            Box(station, "Ledge_End", new Vector3(4.5f, 0.6f, 0f), new Vector3(5f, 1.2f, 6f), ledgeMaterial, PhysicsLayers.Environment);
+            // Ledges are 0.6 m tall so the player can jump on from the parade ground (jump height
+            // is 1.15 m). Their tops and the platform top share one height, so stepping on and off
+            // is a flat walk and not a 0.2 m lip that used to trip the controller.
+            Box(station, "Ledge_Start", new Vector3(-4.5f, 0.3f, 0f), new Vector3(5f, 0.6f, 6f), ledgeMaterial, PhysicsLayers.Environment);
+            Box(station, "Ledge_End", new Vector3(4.5f, 0.3f, 0f), new Vector3(5f, 0.6f, 6f), ledgeMaterial, PhysicsLayers.Environment);
 
-            GameObject platform = Box(station, "MovingPlatform", new Vector3(0f, 1.2f, 0f),
-                new Vector3(3f, 0.4f, 3f), platformMaterial, PhysicsLayers.MovingPlatform);
+            // Docked at the start ledge (spans -3..0 over the ledge edge at -2) and travelling 4 m
+            // to dock on the end ledge (spans 1..4 over its edge at 2). The 6 m offset used to send
+            // the platform 2 m inside the far ledge and left a 0.5 m gap at both ends.
+            GameObject platform = Box(station, "MovingPlatform", new Vector3(-1.5f, 0.5f, 0f),
+                new Vector3(3f, 0.2f, 3f), platformMaterial, PhysicsLayers.MovingPlatform);
             Rigidbody body = platform.AddComponent<Rigidbody>();
             body.isKinematic = true;
             body.useGravity = false;
             MovingPlatform mover = platform.AddComponent<MovingPlatform>();
             SerializedObject moverObject = new SerializedObject(mover);
-            moverObject.FindProperty("offset").vector3Value = new Vector3(6f, 0f, 0f);
+            moverObject.FindProperty("offset").vector3Value = new Vector3(4f, 0f, 0f);
             moverObject.FindProperty("cycleSeconds").floatValue = 6f;
             moverObject.ApplyModifiedPropertiesWithoutUndo();
         }
