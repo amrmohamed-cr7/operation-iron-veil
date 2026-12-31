@@ -43,8 +43,8 @@ namespace IronVeil.EditorTools
                 MaterialLibrary.ForceBuiltIn = GraphicsSettings.defaultRenderPipeline == null;
                 Debug.Log("[Build] pipeline: " + (MaterialLibrary.ForceBuiltIn ? "built-in (fallback)" : "URP"));
 
-                Debug.Log("[Build] Stage 1/3: generating scene and prefab.");
-                SceneBuilder.BuildAll();
+                Debug.Log("[Build] Stage 1/3: generating the physics test arena.");
+                PhysicsArenaBuilder.BuildAll();
 
                 Debug.Log("[Build] Stage 2/3: verifying scene wiring.");
                 if (!SceneIntegrityCheck.Verify())
@@ -96,7 +96,7 @@ namespace IronVeil.EditorTools
 
                 BuildPlayerOptions options = new BuildPlayerOptions
                 {
-                    scenes = new[] { SceneBuilder.ScenePath },
+                    scenes = new[] { PhysicsArenaBuilder.ScenePath },
                     locationPathName = ApkOutputPath,
                     target = BuildTarget.Android,
                     options = BuildOptions.None
