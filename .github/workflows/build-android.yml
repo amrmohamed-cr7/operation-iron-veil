@@ -275,6 +275,35 @@ jobs:
             -executeMethod IronVeil.EditorTools.PlayModeSelfTest.Run \
             -logFile - 2>&1 | tee /tmp/selftest.log | grep -E "SELFTEST" || true
 
+      - name: Physics station evidence (play mode, headless)
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          EDITOR="$HOME/Unity/Hub/Editor/6000.0.64f1/Editor/Unity"
+          DISPLAY_WRAP=""
+          if command -v xvfb-run >/dev/null 2>&1; then
+            DISPLAY_WRAP="xvfb-run -a"
+          fi
+          rm -rf ScreenshotsM2
+          set +e
+          timeout 900 $DISPLAY_WRAP "$EDITOR" -batchmode \
+            -buildTarget Android \
+            -projectPath "$GITHUB_WORKSPACE" \
+            -executeMethod IronVeil.EditorTools.PhysicsSelfTest.Run \
+            -logFile /tmp/m2test.log 2>&1 | tail -20
+          set -e
+          grep -aE '\[M2TEST\]' /tmp/m2test.log | head -40 || true
+          ls -l ScreenshotsM2/ || true
+
+      - name: Upload station screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: station-shots
+          path: ScreenshotsM2/
+          if-no-files-found: ignore
+
       - name: Verify APK
         if: always()
         run: |
@@ -319,4 +348,5 @@ jobs:
             /tmp/build.log
             /tmp/selftest.log
             /tmp/preview.log
+            /tmp/m2test.log
           if-no-files-found: ignore
